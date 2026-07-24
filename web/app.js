@@ -1,4 +1,4 @@
-import { getMoeRefs, findMoeCode, loadRadicalTable } from './data.js';
+import { getMoeRefs, getMoeRefsMany, findMoeCode, loadRadicalTable } from './data.js';
 import { parseKeypad, parseRadicalPad } from './keypad.js';
 import { BLOCKS, blockInfo } from './blocks.js';
 import { RADICAL_ENTRIES } from './radicals.js';
@@ -236,8 +236,8 @@ function insertAtCursor(el, text) {
 // 結果字塊：點擊＝複製到剪貼簿＋打開右側字詳情(拆分樹、外部字典連結
 // 都在詳情裡)。曾經做過 hover 浮現的小工具列(複製/查字典)，後來移除——
 // 點擊本來就會複製，查字典在詳情面板有更完整的入口，工具列是冗餘。
-function buildCharChip(char, code, info, chipClass) {
-  const tip = chipTitle(code, info);
+function buildCharChip(char, code, info, chipClass, tipNote) {
+  const tip = tipNote ? `${chipTitle(code, info)} · ${tipNote}` : chipTitle(code, info);
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.className = chipClass;
@@ -329,7 +329,16 @@ function renderHits(hits, truncated) {
     for (; i < end; i++) {
       const h = hits[i];
       const info = blockInfo(h.block);
-      frag.appendChild(buildCharChip(h.char, h.code, info, `char-chip ${hitClass(h.hit)} blk-${info.cls}`));
+      // 整列的小標(目前只有字號查詢的「表外異體」分隔用)：撐滿一整列，
+      // 讓後面的字塊自成一區，不必只靠字塊外框的細微差異來區分
+      if (h.divider) {
+        const sep = document.createElement('div');
+        sep.className = 'result-divider';
+        sep.textContent = h.divider;
+        frag.appendChild(sep);
+      }
+      const cls = `char-chip ${hitClass(h.hit)} blk-${info.cls}${h.outside ? ' hit-outside' : ''}`;
+      frag.appendChild(buildCharChip(h.char, h.code, info, cls, h.outside ? OUTSIDE_TIP : ''));
     }
     els.output.appendChild(frag);
     if (i < hits.length) {
@@ -481,6 +490,50 @@ function moeFamilyButtons(refs, detail) {
   });
 }
 
+// 「表外異體字」：全宋體異體表(rt，作者自己整理的展示用異體表)有收、但
+// 《教育部異體字字典》沒收的字形。全表約三萬五千字，多數是 PUA 補充字與
+// 擴充區的罕用字形——它們來自《漢字海》《中華字海》《漢語大字典》，教育部
+// 那部字典本來就沒收，所以查不到字號，一般外部字典也查不到。
+//
+// 歸戶一律只認 rt 的「組代表字」，不從其他組員推：實測 2665 個教育部標為
+// 異體的字，rt 指向的代表字 100% 等於教育部的正字，代表字這條線是可信的；
+// 但 rt 有時會把教育部分成兩族的字併成一組(冰↔凝、主↔炷 這類本字/古今字
+// 關係)，若改從任一組員反推字族就會把別族的字掛錯戶。
+const OUTSIDE_TIP = '表外異體（教育部異體字字典未收）';
+
+// 這個字所屬的、代表字有教育部字號的異體組。給字詳情用：字本身查不到字號
+// 時，至少告訴使用者它掛在哪個字族下、可以從哪個正字號查起。
+// @returns {Promise<{head: string, refs: {code: string, id: number}[]}[]>}
+async function outsideVariantFamilies(char) {
+  const { groups } = await rpc('variant', { char });
+  const heads = [...new Set(groups.map((g) => g.head))].filter((h) => h !== char);
+  if (!heads.length) return [];
+  const refMap = await getMoeRefsMany(heads);
+  return heads.map((head) => ({ head, refs: refMap.get(head) })).filter((f) => f.refs);
+}
+
+// 某個字族的表外異體字。給字號查詢用：拿正字去查 rt 的異體組，扣掉教育部
+// 字族已有的字，剩下的再逐一確認「真的沒有任何教育部字號」——有字號的那些
+// 屬於教育部的另一個字族(rt 併組所致，見上面說明)，掛在這裡會誤導，排除。
+// 正字通常自己就是組代表(29920 個正字裡有 29894 個是)，只取它當代表的那
+// 一組；少數不是的(如 凵 C00513 在 rt 裡指向 𠙴)退而取它所屬的全部組。
+async function outsideFamilyMembers(zhengChar, officialChars) {
+  const { groups } = await rpc('variant', { char: zhengChar });
+  const own = groups.filter((g) => g.head === zhengChar);
+  const seen = new Set(officialChars);
+  const cands = [];
+  for (const g of (own.length ? own : groups)) {
+    for (const m of g.members) {
+      if (seen.has(m.char)) continue;
+      seen.add(m.char);
+      cands.push(m);
+    }
+  }
+  if (!cands.length) return [];
+  const refMap = await getMoeRefsMany(cands.map((c) => c.char));
+  return cands.filter((c) => !refMap.get(c.char));
+}
+
 // 教育部異體字字典的字號直鏈(dictView 的 ID 出自對照表，直達該字號頁面)
 function moeRefLink(ref) {
   const a = document.createElement('a');
@@ -490,6 +543,30 @@ function moeRefLink(ref) {
   a.rel = 'noopener';
   a.textContent = `教育部異體字字典 ${ref.code}`;
   return a;
+}
+
+// 字詳情裡「這個字自己查不到教育部字號」時的補充區塊：說明它是哪個字族的
+// 表外異體，並附上該字族的「查異體字」按鈕(點下去就會列出整族＋表外異體)。
+// 歸不了戶(所屬異體組的代表字也沒有字號、或根本沒有異體組)就回 null，維持
+// 原本「查不到就一行說明」的呈現。detail 是呼叫端的 lastDetail 快照。
+async function outsideVariantNote(char, detail) {
+  const fams = await outsideVariantFamilies(char).catch(() => []);
+  if (lastDetail !== detail || !fams.length) return null;
+  const wrap = document.createElement('div');
+  const note = document.createElement('p');
+  note.className = 'char-detail-note';
+  // 不寫「它是『人』的異體」——rt 同一組裡除了異體字形也有偏旁變形
+  // (亻𠆢𠂉 都掛在 人 底下)，斷定成異體會說得太滿；只說歸在哪個字族下，
+  // 正字由按鈕標籤呈現(moeFamilyButtons 會去反查)。
+  note.textContent = '《教育部異體字字典》未收此形；依全宋體異體表，它歸在下列字族之下（異體字形或偏旁變形）：';
+  const links = document.createElement('div');
+  links.className = 'char-detail-links';
+  // 一個字可能同時屬於多個異體組，而這些組的代表字又可能同屬一個教育部
+  // 字族(如 𫸏 掛在「明」與「𣷠」兩組下，兩者都是 A01784)——把 refs 併起來
+  // 交給 moeFamilyButtons 一次去重，避免畫出兩顆一模一樣的按鈕。
+  links.append(...moeFamilyButtons(fams.flatMap((f) => f.refs), detail));
+  wrap.append(note, links);
+  return wrap;
 }
 
 function showCharDetail(char, code, info) {
@@ -561,6 +638,8 @@ function showCharDetail(char, code, info) {
       } else {
         note.textContent = '此字尚未正式編碼，目前暫用私有造字區(PUA)碼位，外部字典無法以碼位查詢，故不提供連結。';
         holder.appendChild(note);
+        // 沒有自己的字號，但可能是某個字族的表外異體——查得到就補上歸戶說明
+        outsideVariantNote(char, detail).then((el) => { if (el) holder.appendChild(el); });
       }
     });
   } else {
@@ -581,8 +660,16 @@ function showCharDetail(char, code, info) {
     // 已編碼字：查到字號就把泛用的「以字搜尋」連結原地換成字號直鏈，
     // 比搜尋更精準(搜尋同形字可能命中多筆或失敗)；查不到就維持原連結
     getMoeRefs(char).then((refs) => {
-      if (lastDetail !== detail || !refs) return;
-      moeAnchor.replaceWith(...refs.map(moeRefLink), ...moeFamilyButtons(refs, detail));
+      if (lastDetail !== detail) return;
+      if (refs) {
+        moeAnchor.replaceWith(...refs.map(moeRefLink), ...moeFamilyButtons(refs, detail));
+        return;
+      }
+      // 已編碼但教育部沒收的字形：保留泛用的「以字搜尋」連結，另外補上
+      // 表外異體的歸戶說明(查得到才補)
+      outsideVariantNote(char, detail).then((el) => {
+        if (el) els.charDetail.insertBefore(el, links.nextSibling);
+      });
     });
   }
 
@@ -860,13 +947,33 @@ async function renderMoeCodeResult(code, token, jump) {
   // 點開詳情時正向表本來就會列出該字的全部字號
   const seen = new Set();
   const list = (isZheng ? res.family : [res.exact]).filter(({ char }) => !seen.has(char) && seen.add(char));
-  const cps = list.map(({ char }) => char.codePointAt(0));
+  const zhengChar = list[0].char;
+  // 裸正字號還會補上「表外異體字」：教育部沒收、但全宋體異體表歸在同一個
+  // 正字底下的字形(見 outsideFamilyMembers)。列在官方字族後面、樣式與提示
+  // 都跟官方字頭區隔開，免得看起來像是教育部也收了這些形。
+  const outside = isZheng ? await outsideFamilyMembers(zhengChar, list.map((f) => f.char)) : [];
+  if (token !== searchToken) return;
+  const cps = [...list.map(({ char }) => char.codePointAt(0)), ...outside.map((m) => m.code)];
   const { blocks } = await rpc('blocks', { cps });
   if (token !== searchToken) return;
-  renderHits(list.map(({ char }, idx) => ({ char, code: cps[idx], hit: 0, block: blocks[idx] })), false);
-  const zhengChar = list[0].char;
+  renderHits([
+    ...list.map(({ char }, idx) => ({ char, code: cps[idx], hit: 0, block: blocks[idx] })),
+    ...outside.map((m, idx) => ({
+      char: m.char,
+      code: m.code,
+      hit: 0,
+      block: blocks[list.length + idx],
+      outside: true,
+      // rt 是「展示用異體表」，同一組裡除了異體字形，也包含偏旁變形
+      // (人 的組收了 亻𠆢𠂉)，小標要講清楚，不要讓人以為全是異體字
+      divider: idx === 0
+        ? `表外異體 ${outside.length} 字（《教育部異體字字典》未收，依全宋體異體表歸入本字族，含偏旁變形）`
+        : '',
+    })),
+  ], false);
   els.counter.textContent = isZheng
     ? `字號 ${code} → 「${zhengChar}」字族共 ${list.length} 字`
+      + (outside.length ? `，另有表外異體 ${outside.length} 字` : '')
     : `字號 ${code} → 「${res.exact.char}」`;
   // 裸正字號跳正字的詳情、帶後綴跳該字——兩種情況都是 list[0]
   if (jump) showCharDetail(zhengChar, cps[0], blockInfo(blocks[0]));

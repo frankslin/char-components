@@ -330,6 +330,24 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .char-chip.hit-regu0 { color: var(--muted); opacity: 0.75; }
 .char-chip.hit-regu1 { font-weight: 600; color: var(--regu); }
 
+/* 表外異體字(字號查詢時補進來的、教育部沒收的字形)：主要靠上方的
+   .result-divider 小標分區，字塊本身只做輕微區隔——字源底色照舊(那是
+   Unicode 區塊資訊，跟收錄與否無關)，外框改點線。 */
+.char-chip.hit-outside {
+  border-style: dotted;
+  border-color: var(--muted);
+}
+
+/* 結果區裡撐滿一整列的小標，用來把後續字塊分成獨立一區 */
+.result-divider {
+  flex-basis: 100%;
+  font-size: 0.75rem;
+  color: var(--muted);
+  border-top: 1px solid var(--border);
+  margin-top: 0.5rem;
+  padding-top: 0.5rem;
+}
+
 /* 拆分樹：真正的「自上而下」節點樹(org-chart 風格)。
    結構：ul.tree-chart > li > (span.tree-node + ul > li …)。
    連接線畫法(經典 CSS family-tree 技巧)：

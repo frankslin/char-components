@@ -71,6 +71,33 @@ export async function getMoeRefs(char, baseUrl = './data/') {
 }
 
 /**
+ * 一次查一批字的教育部字號。分片是按 4096 碼位切的，逐字呼叫 getMoeRefs()
+ * 會對同一片重複 await(雖然有 promise 快取，但每次都多一輪微任務)；異體組
+ * 動輒數十字、又集中在少數幾片，批次查一次把需要的片一起載完比較實在。
+ * @returns {Promise<Map<string, {code: string, id: number}[]|null>>} 無對照的字對到 null
+ */
+export async function getMoeRefsMany(chars, baseUrl = './data/') {
+  const index = await moeIndex(baseUrl);
+  const names = new Set();
+  for (const ch of chars) {
+    const start = ((ch.codePointAt(0) >> MOE_SHARD_SHIFT) << MOE_SHARD_SHIFT).toString(16).padStart(6, '0');
+    if (index.chars.has(start)) names.add(start);
+  }
+  const loaded = new Map();
+  await Promise.all([...names].map(async (n) => loaded.set(n, await moeShard(n, baseUrl))));
+  const out = new Map();
+  for (const ch of chars) {
+    const start = ((ch.codePointAt(0) >> MOE_SHARD_SHIFT) << MOE_SHARD_SHIFT).toString(16).padStart(6, '0');
+    const row = loaded.get(start)?.get(ch);
+    if (!row) { out.set(ch, null); continue; }
+    const refs = [];
+    for (let i = 1; i + 1 < row.length; i += 2) refs.push({ code: row[i], id: row[i + 1] });
+    out.set(ch, refs);
+  }
+  return out;
+}
+
+/**
  * 以教育部字號反查字。code 須是正規化過的字號(大寫，如 A02353 或 A02353-004)。
  * 回傳 {exact, family}：exact 是字號的精確命中(查無為 null)；family 是該正字
  * 底下的整個字族(正字＋全部異體/附字，字號昇冪，裸正字號查詢時用來列全族)。

@@ -67,6 +67,22 @@ const ops = {
   blocks({ cps }) {
     return { blocks: cps.map((cp) => matcher.getBlock(cp)) };
   },
+  // 異體分組(rt 表)：getVariant() 回的是攤平的一串，代表字(hit<0)後面接
+  // 該組的成員(hit>=0)，這裡照這個界線還原成一組一組交給 UI。rt 是作者
+  // 自己整理的「展示用異體表」，跟比對用的 vt 單向映射是兩回事，也跟
+  // 《教育部異體字字典》的字族不完全一致(見 web/README.md 的說明)。
+  variant({ char }) {
+    const cp = char.codePointAt(0);
+    const i = matcher.getIndex(cp);
+    // 比照 codepoint op 的「已收錄」判定：算得出下標、且該列字頭就是這個字
+    if (!(i > 10 && dt[i] !== undefined && dt[i].codePointAt(0) === cp)) return { groups: [] };
+    const groups = [];
+    for (const e of matcher.getVariant(char)) {
+      if (e.hit < 0) groups.push({ head: e.char, headCode: e.code, members: [] });
+      else if (groups.length) groups[groups.length - 1].members.push({ char: e.char, code: e.code });
+    }
+    return { groups };
+  },
 };
 
 onmessage = async (e) => {
