@@ -13,3 +13,16 @@
 
 /data/*
   Cache-Control: public, max-age=0, must-revalidate
+
+# PWA 圖示/manifest 沒有版號化檔名，改了內容要能盡快讓已安裝的使用者看到
+/manifest.webmanifest
+  Cache-Control: public, max-age=3600, must-revalidate
+
+/icons/*
+  Cache-Control: public, max-age=3600, must-revalidate
+
+/favicon.ico
+  Cache-Control: public, max-age=3600, must-revalidate
+
+/apple-touch-icon.png
+  Cache-Control: public, max-age=3600, must-revalidate

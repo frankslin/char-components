@@ -5,6 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>漢字部件檢索</title>
 <link rel="stylesheet" href="style.css">
+
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#16181c" media="(prefers-color-scheme: dark)">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="部件檢索">
 </head>
 <body>
 <div class="page">
@@ -82,5 +92,15 @@
 <div id="tooltip"></div>
 <div id="toast"></div>
 <script type="module" src="app.js"></script>
+<script>
+// PWA 安裝支援。sw.js 只快取殼層靜態檔，刻意不快取 app.js/core.js/worker.js/
+// data.js 等模組與 data/、moe/ 資料——理由見 sw.js 檔頭註解。註冊失敗(如本機
+// 用 file:// 開啟，或伺服器未經 http(s))不影響網站本身可用，故靜默吞掉。
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  });
+}
+</script>
 </body>
 </html>
