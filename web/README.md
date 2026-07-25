@@ -36,6 +36,10 @@ python3 -m http.server 8000
 1. **不要用 worker 的 `init` 當資料通道傳「UI 才需要的東西」。** `bt.json` 現在由 `app.js` 自己 `fetch()`(`data.js` 的 `loadRadicalTable()`)，跟 worker 無關；載入失敗最壞只是退回部件分類鍵盤，查詢照常。加新的 UI 資料表請照這個做法。
 2. **`_headers` 讓 `/*.js` 與 `/data/*` 一律回源驗證**(`max-age=0, must-revalidate`，ETag 命中就是 304)。注意這只對吃 `_headers` 的平台有效(Cloudflare Pages／Netlify)，GitHub Pages 之類會忽略它——所以第 1 點才是主要防線。
 
+## PWA／離線支援
+
+`web/sw.js` 把整個 app(殼層 + `app.js`/`core.js`/`worker.js`/`data.js` 等模組 + `data/dt.jsonl`/`rt.jsonl`/`vt.json`/`kt.json`/`bt.json`)在 install 事件裡一次性、原子性地存進同一個版本化的 CacheStorage，離線時能真的查詢，不只是看到空殼畫面；上面「部署注意」那條版本耦合的風險，靠「同一次 install 抓到的必然是同一個部署版本」解決，不是靠禁止快取。連線正常時一律 network-first(每次都先打伺服器拿最新版，成功就順手更新快取)，只有離線/斷線才退回快取。`web/moe/`(教育部字號分片，85 個檔約 6MB)刻意不預先抓取——那是「查字號」次要功能才用到，改成查過的分片才順手快取(同一個 fetch handler)。改動 `sw.js` 的 `APP_FILES` 或名單裡任何檔案的內容時，記得把 `CACHE_NAME` 版號 +1。
+
 ## 功能
 
 - **單一查詢輸入，拆字統一在字詳情面板**。輸入部件序列找字，點結果字塊即看該字的「字詳情」(右側面板，含拆分樹)。曾經做過「部件查字/拆字」兩個分頁與 `\字` 語法，後來發現都跟字詳情面板重複——查到字直接點就能看拆分——先後砍掉分頁與 `\字` 語法，統一由字詳情呈現(舊版 `?mode=tree` 分享連結仍相容)。
