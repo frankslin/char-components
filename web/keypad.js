@@ -48,17 +48,24 @@ export function parseKeypad(kt) {
  * 各自是一顆按鍵）。這是 kt.json「筆畫」分類那批筆形部件（㇒㇄𠃊…），它們不是
  * 部首但在拆分表裡是最基本的葉節點，用量極大。
  *
- * @param {{kangxi: string[], simplified: string[], strokeForms: string[]}} bt data/bt.json 內容
+ * `namedForms`：每筆是 "<畫數>:<字>|<名稱>,<字>|<名稱>,..."。這是 radicals.js 的
+ * 「有口語名稱的偏旁」裡、還不在上面幾類的變形部件（丬 将字旁、氵… 多數變形已
+ * 是別類的附形；剩這些如 丬 辶 衤 礻 王…）。名稱直接寫在資料裡（繁體，唯 丬 用
+ * 「将字旁」——繁寫「將字旁」在 radicals.js 指的是爿，另一個字）。
+ *
+ * @param {{kangxi: string[], simplified: string[], strokeForms: string[],
+ *          namedForms: string[]}} bt data/bt.json 內容
  * @returns {{ strokes: number,
  *             radicals: { no: number, forms: string[] }[],
  *             simplified: { no: number, form: string, trad: string }[],
- *             strokeForms: string[] }[]}
+ *             strokeForms: string[],
+ *             namedForms: { form: string, name: string }[] }[]}
  */
 export function parseRadicalPad(bt) {
   const groups = new Map();
   const group = (strokes) => {
     if (!groups.has(strokes)) {
-      groups.set(strokes, { strokes, radicals: [], simplified: [], strokeForms: [] });
+      groups.set(strokes, { strokes, radicals: [], simplified: [], strokeForms: [], namedForms: [] });
     }
     return groups.get(strokes);
   };
@@ -85,6 +92,14 @@ export function parseRadicalPad(bt) {
   for (const entry of bt.strokeForms || []) {
     const colon = entry.indexOf(':');
     group(Number(entry.slice(0, colon))).strokeForms.push(...splitChars(entry.slice(colon + 1)));
+  }
+  for (const entry of bt.namedForms || []) {
+    const colon = entry.indexOf(':');
+    const g = group(Number(entry.slice(0, colon)));
+    for (const token of entry.slice(colon + 1).split(',')) {
+      const [form, name] = token.split('|');
+      g.namedForms.push({ form, name });
+    }
   }
   return [...groups.values()].sort((a, b) => a.strokes - b.strokes);
 }
