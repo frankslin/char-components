@@ -878,6 +878,42 @@ function setPadView(view) {
   els.panelBody.scrollTop = 0;
 }
 
+// 手機上兩種鍵盤排列額外支援左右滑動切換(桌機用 pad-tab 兩顆分段按鈕就夠)：
+// 抽屜矮、上面本來就是用手指操作鍵盤格，滑動比精準點兩顆小按鈕更順手。
+// 用 touchmove 前幾筆位移判斷這次觸摸是水平滑動還是垂直捲動(鍵盤格本身
+// 要能上下捲動)，只有判定為水平才 preventDefault 擋掉捲動，避免兩者打架。
+function initPadSwipe() {
+  let startX = null;
+  let startY = null;
+  let horizontal = null;
+  els.keypad.addEventListener('touchstart', (e) => {
+    if (els.keypad.classList.contains('no-radpad')) return; // 只有一種排法，沒東西可切
+    const t = e.touches[0];
+    startX = t.clientX;
+    startY = t.clientY;
+    horizontal = null;
+  }, { passive: true });
+  els.keypad.addEventListener('touchmove', (e) => {
+    if (startX === null) return;
+    const t = e.touches[0];
+    const dx = t.clientX - startX;
+    const dy = t.clientY - startY;
+    if (horizontal === null && (Math.abs(dx) > 10 || Math.abs(dy) > 10)) {
+      horizontal = Math.abs(dx) > Math.abs(dy);
+    }
+    if (horizontal) e.preventDefault();
+  }, { passive: false });
+  els.keypad.addEventListener('touchend', (e) => {
+    if (startX === null) return;
+    const dx = e.changedTouches[0].clientX - startX;
+    startX = null;
+    if (!horizontal || Math.abs(dx) < 60) return;
+    const current = els.keypad.dataset.pad;
+    if (dx < 0 && current === 'stroke') setPadView('cat');
+    else if (dx > 0 && current === 'cat') setPadView('stroke');
+  });
+}
+
 let composing = false;
 let liveTimer;
 let searchToken = 0;
@@ -1291,6 +1327,7 @@ async function main() {
   els.clear.addEventListener('click', clearInput);
   els.padTabCat.addEventListener('click', () => setPadView('cat'));
   els.padTabStroke.addEventListener('click', () => setPadView('stroke'));
+  initPadSwipe();
   els.sideTabKeypad.addEventListener('click', () => setSideView('keypad'));
   els.sideTabDetail.addEventListener('click', () => setSideView('detail'));
   // 展開時只有「收起」小按鈕會觸發收合(面板本體是鍵盤,不能整塊都是開關)；

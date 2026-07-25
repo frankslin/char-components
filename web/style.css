@@ -560,7 +560,12 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   flex: 0 0 auto;
 }
 
-.side-panel-header button {
+/* 只設「收起/展開」鈕(唯一直屬子元素)，故意用 > 而非後代選擇器——
+   .side-tab 也是 .side-panel-header 底下的 <button>(隔了一層 .side-panel-tabs)，
+   後代選擇器的話這條規則的 specificity(0,1,1)會蓋掉 .side-tab 自己的
+   padding/font-size(0,1,0)，手機上頁籤實測只有 ~20px 高，遠低於文件宣稱
+   的 44px 觸控目標(見 web/README.md「部件鍵盤」條)。 */
+.side-panel-header > button {
   padding: 0.1rem 0.5rem;
   font-size: 12px;
 }
@@ -864,21 +869,42 @@ footer a:hover { text-decoration: underline; }
     width: 100%;
     max-height: 50vh;
     border: none;
-    border-top: 1px solid var(--border);
-    border-radius: 12px 12px 0 0;
-    box-shadow: 0 -4px 16px rgb(0 0 0 / 8%);
+    /* 邊界要跟上面的頁面內容明顯分開：粗一號的頂邊線 + 加重陰影，
+       不能只靠 1px 細線(手機小螢幕、常見的背景色又跟卡片色接近，太不顯眼)。 */
+    border-top: 2px solid var(--border-strong);
+    border-radius: 14px 14px 0 0;
+    box-shadow: 0 -6px 20px rgb(0 0 0 / 16%);
     z-index: 5;
+    padding-top: 1.2rem;
   }
   .side-panel.collapsed { bottom: 0; border-bottom: none; }
-  /* 手機上頁籤撐滿抽屜頂部、加大到近 44px 觸控目標——抽屜矮、內容擠，
-     頁籤不夠大就會被當成裝飾看不見 */
-  .side-panel-header { gap: 0.5rem; }
+  /* 抽屜頂端置中的「把手」小橫條——常見 bottom sheet 的視覺慣例，
+     兩個作用：進一步跟上面內容做出邊界，也暗示「這裡可以點開/收起」。 */
+  .side-panel::before {
+    content: '';
+    position: absolute;
+    top: 0.5rem;
+    left: 50%;
+    width: 2.75rem;
+    height: 0.3rem;
+    background: var(--border-strong);
+    border-radius: 999px;
+    transform: translateX(-50%);
+  }
+  /* 手機上頁籤撐滿抽屜頂部、加大到超過 44px 觸控目標——抽屜矮、內容擠，
+     頁籤不夠大就會被當成裝飾看不見。「收起/展開」鈕也一併放大：原本沿用
+     桌機的 12px/極窄 padding，在手機上根本點不準。 */
+  .side-panel-header { gap: 0.5rem; min-height: 2.75rem; }
   .side-panel-tabs { flex: 1 1 auto; }
   .side-tab {
     flex: 1 1 0;
-    padding: 0.6rem 0.5rem;
+    padding: 0.85rem 0.5rem;
     font-size: 15px;
     text-align: center;
+  }
+  .side-panel-header > button {
+    padding: 0.72rem 0.9rem;
+    font-size: 14px;
   }
   .keypad-key {
     font-size: calc(1.35rem * var(--font-nudge));
