@@ -42,8 +42,12 @@ function moeIndex(baseUrl) {
   return moeIndexPromise;
 }
 
-// rows: 反向片每行 [字號, 字]；正向片每行 [字, 字號1, ID1, 字號2, ID2, ...]。
+// rows: 反向片每行 [字號, 字, 類別]；正向片每行 [字, 字號1, ID1, …, 類別串]。
 // 兩者第一欄都是唯一鍵，統一存成 Map(鍵 → 整行)。
+//
+// 「類別」是教育部原始標的正/異/附(mdx 樣式碼 26)，跟字號的段數是兩個
+// 獨立維度、不能互推：三段式(A01784-016-7)絕大多數是異體，附字反而
+// 九成八是兩段式。段數表示層級，類別才是身份，見 data/README.md。
 function moeShard(name, baseUrl) {
   if (!moeShardPromises.has(name)) {
     moeShardPromises.set(name, fetchLines(`${baseUrl}moe/${name}.jsonl`)
@@ -53,9 +57,24 @@ function moeShard(name, baseUrl) {
   return moeShardPromises.get(name);
 }
 
+// 正向片一行的身份清單。類別串是**後來才加**在行尾的，長度用奇偶判斷：
+// 舊格式 [字, 字號, ID, …] 是奇數長度，新格式多一個尾巴變偶數。這樣新舊
+// 資料配這支程式都讀得對(舊資料只是沒有類別)，反之亦然——舊版 data.js
+// 的 `i+1 < row.length` 迴圈剛好會跳過那個尾巴，見 extract_moe.py 的說明。
+function parseRefs(row) {
+  const cats = row.length % 2 === 0 ? row[row.length - 1] : '';
+  const refs = [];
+  for (let i = 1; i + 1 < row.length; i += 2) {
+    refs.push({ code: row[i], id: row[i + 1], cat: cats[(i - 1) / 2] || '' });
+  }
+  return refs;
+}
+
 /**
  * 查一個字的教育部異體字字典字號。
- * @returns {Promise<{code: string, id: number}[]|null>} 無對照(或載入失敗)回 null
+ * @returns {Promise<{code: string, id: number, cat: string}[]|null>}
+ *   cat 是教育部標的類別(正/異/附)，舊資料沒有這欄時是空字串；
+ *   無對照(或載入失敗)回 null
  */
 export async function getMoeRefs(char, baseUrl = './data/') {
   const index = await moeIndex(baseUrl);
@@ -64,10 +83,7 @@ export async function getMoeRefs(char, baseUrl = './data/') {
   if (!index.chars.has(start)) return null;
   const shard = await moeShard(start, baseUrl);
   const row = shard.get(char);
-  if (!row) return null;
-  const refs = [];
-  for (let i = 1; i + 1 < row.length; i += 2) refs.push({ code: row[i], id: row[i + 1] });
-  return refs;
+  return row ? parseRefs(row) : null;
 }
 
 /**
@@ -89,10 +105,7 @@ export async function getMoeRefsMany(chars, baseUrl = './data/') {
   for (const ch of chars) {
     const start = ((ch.codePointAt(0) >> MOE_SHARD_SHIFT) << MOE_SHARD_SHIFT).toString(16).padStart(6, '0');
     const row = loaded.get(start)?.get(ch);
-    if (!row) { out.set(ch, null); continue; }
-    const refs = [];
-    for (let i = 1; i + 1 < row.length; i += 2) refs.push({ code: row[i], id: row[i + 1] });
-    out.set(ch, refs);
+    out.set(ch, row ? parseRefs(row) : null);
   }
   return out;
 }
@@ -101,8 +114,8 @@ export async function getMoeRefsMany(chars, baseUrl = './data/') {
  * 以教育部字號反查字。code 須是正規化過的字號(大寫，如 A02353 或 A02353-004)。
  * 回傳 {exact, family}：exact 是字號的精確命中(查無為 null)；family 是該正字
  * 底下的整個字族(正字＋全部異體/附字，字號昇冪，裸正字號查詢時用來列全族)。
- * @returns {Promise<{exact: {code: string, char: string}|null,
- *                    family: {code: string, char: string}[]}|null>} 分片不存在回 null
+ * @returns {Promise<{exact: {code: string, char: string, cat: string}|null,
+ *                    family: {code: string, char: string, cat: string}[]}|null>} 分片不存在回 null
  */
 export async function findMoeCode(code, baseUrl = './data/') {
   const index = await moeIndex(baseUrl);
@@ -113,11 +126,11 @@ export async function findMoeCode(code, baseUrl = './data/') {
   const zheng = code.slice(0, 6); // 字族以正字號歸戶
   const family = [];
   for (const [c, row] of shard) {
-    if (c === zheng || c.startsWith(`${zheng}-`)) family.push({ code: c, char: row[1] });
+    if (c === zheng || c.startsWith(`${zheng}-`)) family.push({ code: c, char: row[1], cat: row[2] || '' });
   }
   family.sort((a, b) => (a.code < b.code ? -1 : a.code > b.code ? 1 : 0));
   const hit = shard.get(code);
-  return { exact: hit ? { code, char: hit[1] } : null, family };
+  return { exact: hit ? { code, char: hit[1], cat: hit[2] || '' } : null, family };
 }
 
 /**

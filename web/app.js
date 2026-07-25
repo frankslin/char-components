@@ -337,8 +337,8 @@ function renderHits(hits, truncated) {
         sep.textContent = h.divider;
         frag.appendChild(sep);
       }
-      const cls = `char-chip ${hitClass(h.hit)} blk-${info.cls}${h.outside ? ' hit-outside' : ''}`;
-      frag.appendChild(buildCharChip(h.char, h.code, info, cls, h.outside ? OUTSIDE_TIP : ''));
+      const cls = `char-chip ${hitClass(h.hit)} blk-${info.cls}${h.extra ? ` ${h.extra}` : ''}`;
+      frag.appendChild(buildCharChip(h.char, h.code, info, cls, h.tipNote));
     }
     els.output.appendChild(frag);
     if (i < hits.length) {
@@ -534,6 +534,12 @@ async function outsideFamilyMembers(zhengChar, officialChars) {
   return cands.filter((c) => !refMap.get(c.char));
 }
 
+// 類別(正/異/附)與層級是**兩個獨立維度**，不能互推：三段式字號絕大多數
+// 標的是「異」(全表 2371/2400)，附字反而九成八是兩段式。所以類別一律讀
+// 資料裡教育部原始的那一欄(mdx 樣式碼 26，見 data/README.md)，層級才由
+// 字號段數判斷。舊資料沒有類別欄時 cat 是空字串，退回只講層級。
+const MOE_CAT_LABEL = { 正: '正字', 異: '異體', 附: '附錄字' };
+
 // 教育部異體字字典的字號直鏈(dictView 的 ID 出自對照表，直達該字號頁面)
 function moeRefLink(ref) {
   const a = document.createElement('a');
@@ -541,7 +547,10 @@ function moeRefLink(ref) {
   a.href = `https://dict.variants.moe.edu.tw/dictView.jsp?ID=${ref.id}`;
   a.target = '_blank';
   a.rel = 'noopener';
-  a.textContent = `教育部異體字字典 ${ref.code}`;
+  // 帶上教育部標的類別(正/異/附)——同一個字常兼多重身份，光看字號分不出
+  // 哪個是它當正字、哪個是它當某字的異體
+  const label = MOE_CAT_LABEL[ref.cat];
+  a.textContent = label ? `教育部異體字字典 ${ref.code}（${label}）` : `教育部異體字字典 ${ref.code}`;
   return a;
 }
 
@@ -930,6 +939,22 @@ function parseMoeCodeQuery(raw) {
   return m ? `${m[1].toUpperCase()}${m[2]}${m[3]}` : null;
 }
 
+// 教育部字號本身帶著層級：A01784(正字) → A01784-016(該正字的異體) →
+// A01784-016-7(掛在那個異體之下的字形)。字族按字號排序，巢狀關係天生
+// 相鄰(-016 後面就緊接著 -016-1…-016-7)，所以**不重新分組**，只把第三層
+// 標示出來，層級關係與從屬對象放進字塊的 tooltip。
+//
+function moeCodeTip(code, cat, byCode) {
+  const seg = code.split('-');
+  const label = MOE_CAT_LABEL[cat] ?? (seg.length === 1 ? '正字' : '');
+  const head = label ? `${code} ${label}` : code;
+  if (seg.length < 3) return head;
+  // 第三層再補一句它掛在誰底下——這是攤平顯示最容易被誤讀的地方
+  const parent = seg.slice(0, 2).join('-');
+  const parentChar = byCode.get(parent);
+  return `${head}（掛在${parentChar ? `「${parentChar}」` : ''}${parent} 之下）`;
+}
+
 // 字號查詢的結果呈現。反查表是按需非同步載入的，回來後用 token 檢查這次
 // 查詢是否已過期(使用者又打了字)。jump 的行為比照碼位查詢：確認查詢才
 // 打開字詳情(裸正字號開正字的詳情)，即時查詢的逐鍵更新不跳。
@@ -956,14 +981,31 @@ async function renderMoeCodeResult(code, token, jump) {
   const cps = [...list.map(({ char }) => char.codePointAt(0)), ...outside.map((m) => m.code)];
   const { blocks } = await rpc('blocks', { cps });
   if (token !== searchToken) return;
+  // 字族內每個字塊都帶自己的字號、類別與層級：
+  // - 正字用精確命中的樣式(綠色粗體)凸顯，異體/附錄字用一般文字色，
+  //   免得整族都是綠色粗體、看不出誰是頭
+  // - 附錄字加一個右上角的「附」小標(全表才 2002 個，出現得很稀疏，
+  //   標出來才知道它跟異體不同身份)
+  // - 第三層(A01784-016-7)加 chip-sub 的前導點與縮字，表示它掛在前一個
+  //   異體底下、不是正字的直接異體
+  const byCode = new Map(res.family.map((f) => [f.code, f.char]));
   renderHits([
-    ...list.map(({ char }, idx) => ({ char, code: cps[idx], hit: 0, block: blocks[idx] })),
+    ...list.map(({ char, code: mc, cat }, idx) => ({
+      char,
+      code: cps[idx],
+      hit: cat === '正' || (!cat && mc.length === 6) ? 0 : 1,
+      block: blocks[idx],
+      tipNote: moeCodeTip(mc, cat, byCode),
+      extra: [mc.split('-').length > 2 ? 'chip-sub' : '', cat === '附' ? 'chip-appendix' : '']
+        .filter(Boolean).join(' '),
+    })),
     ...outside.map((m, idx) => ({
       char: m.char,
       code: m.code,
-      hit: 0,
+      hit: 1, // 一般文字色；綠色粗體(hit 0)在字族列表裡留給正字
       block: blocks[list.length + idx],
-      outside: true,
+      extra: 'hit-outside',
+      tipNote: OUTSIDE_TIP,
       // rt 是「展示用異體表」，同一組裡除了異體字形，也包含偏旁變形
       // (人 的組收了 亻𠆢𠂉)，小標要講清楚，不要讓人以為全是異體字
       divider: idx === 0

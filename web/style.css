@@ -338,6 +338,35 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   border-color: var(--muted);
 }
 
+/* 教育部字號的第三層字形(A01784-016-7 這種，掛在某個異體之下)：字號順序
+   本來就讓它們緊跟在所屬的異體後面，這裡只做「從屬」的視覺標示——字塊
+   略縮、前面加一個淡色的點，不另外分區，以免打散字號順序、讓 -016-x 跟
+   它所屬的 -016 分家。 */
+.char-chip.chip-sub {
+  font-size: calc(1.25rem * var(--font-nudge));
+  align-self: center;
+}
+
+.char-chip.chip-sub::before {
+  content: "˙";
+  color: var(--muted);
+  margin-right: 0.1em;
+}
+
+/* 附錄字(教育部原始類別標「附」的身份，全表 2002 個)：右上角掛一個小
+   「附」字。它跟異體是不同身份，但在字族列表裡出現得稀疏，不標就完全
+   看不出來；用文字而非顏色，是因為顏色已經被字源與命中類型佔滿了。 */
+.char-chip.chip-appendix::after {
+  content: "附";
+  /* 顯式指定字型棧：PUA 字塊掛了 .pua-char 強制 FSung，這個小標不需要
+     跟著走 FSung，用一般漢字棧即可 */
+  font-family: var(--font-han);
+  font-size: 0.45em;
+  vertical-align: super;
+  color: var(--muted);
+  margin-left: 0.1em;
+}
+
 /* 結果區裡撐滿一整列的小標，用來把後續字塊分成獨立一區 */
 .result-divider {
   flex-basis: 100%;
