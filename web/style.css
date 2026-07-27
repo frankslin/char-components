@@ -688,6 +688,14 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 .char-detail-link:hover { background: var(--accent); color: #fff; }
 
+/* 字統网組字候選連結裡的條目文字(⿰糸殿 這類 IDS)：結構符 U+2FF0-2FFB
+   多數系統 UI 字型沒有字形，走漢字字型棧讓它回退到 FSung webfont 切片
+   (已確認收有這批符號)，並比照其他資料字吃 --font-nudge 重排 workaround */
+.char-detail-link .ids-text {
+  font-family: var(--font-han);
+  font-size: calc(14px * var(--font-nudge));
+}
+
 /* 「查異體字」是站內動作(以正字號重查整個字族)，主色填充，
    跟外部字典的外框連結做視覺區隔 */
 .char-detail-action {

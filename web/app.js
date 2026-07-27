@@ -578,6 +578,63 @@ async function outsideVariantNote(char, detail) {
   return wrap;
 }
 
+// 字統網(zi.tools)的組字查詢：PUA 補充字沒有正式碼位，不能像已編碼字那樣
+// 直鏈，但 zi.tools 收有大量「只有 IDS 描述、尚未編碼」的字目(全字庫 TE、
+// IRG 工作集、喃字外字…)，且其 lookup API 能吃「純部件串」自行推斷 IDS 結構
+// (糸殿 → ⿰糸殿)、CORS 全開可前端直連。部件串由 worker 的 ziparts op 算好
+// (拆分部件經 vt 摺疊、PUA 部件遞迴展開成已編碼字，見 worker.js)。
+// 查詢失敗或無候選一律回 null 靜默隱藏——這是依賴第三方服務的加值功能，
+// 不能讓它的可用性影響字詳情本體。detail 是呼叫端的 lastDetail 快照。
+async function ziCompositionNote(char, detail) {
+  const { parts } = await rpc('ziparts', { char });
+  if (lastDetail !== detail || !parts.length) return null;
+  const seen = new Set();
+  const cands = [];
+  for (const p of parts) {
+    let res;
+    try {
+      res = await (await fetch(`https://zi.tools/api/lookup/portal/${encodeURIComponent(p)}`)).json();
+    } catch {
+      continue;
+    }
+    if (lastDetail !== detail) return null;
+    const comps = [...p];
+    for (const r of res.res ?? []) {
+      // type 'zi' 的字串才是字目候選('lookup' 是它另附的部件檢索列表)；
+      // 部件自己(查不出組合時 API 會把單字退回來)不算候選
+      if (r.type !== 'zi' || typeof r.cont !== 'string' || comps.includes(r.cont)) continue;
+      if (!seen.has(r.cont)) {
+        seen.add(r.cont);
+        cands.push(r.cont);
+      }
+    }
+  }
+  if (!cands.length) return null;
+  const wrap = document.createElement('div');
+  const note = document.createElement('p');
+  note.className = 'char-detail-note';
+  const label = parts.map((p) => [...p].join('＋')).join('」「');
+  note.textContent = `字統网收有未編碼字的組字(IDS)條目，依拆分「${label}」查得下列候選（結構由字統网推斷，未必同字，請核對字形）：`;
+  const links = document.createElement('div');
+  links.className = 'char-detail-links';
+  for (const cont of cands.slice(0, 4)) {
+    const a = document.createElement('a');
+    a.className = 'char-detail-link';
+    a.href = `https://zi.tools/zi/${encodeURIComponent(cont)}`;
+    a.target = '_blank';
+    a.rel = 'noopener';
+    // 條目文字獨立成 span 套漢字字型棧——IDS 結構符(⿰⿱…)系統 UI 字型
+    // 多半沒有字形，要靠 FSung webfont 切片顯示(見 style.css 的 .ids-text)
+    const ids = document.createElement('span');
+    ids.className = 'ids-text';
+    ids.textContent = cont;
+    a.append('字統网 ', ids);
+    links.appendChild(a);
+  }
+  wrap.append(note, links);
+  return wrap;
+}
+
 function showCharDetail(char, code, info) {
   lastDetail = { char, code, info };
   setSideView('detail');
@@ -632,6 +689,13 @@ function showCharDetail(char, code, info) {
     // 的字頭，有教育部字號就能直鏈官網對應頁面
     const holder = document.createElement('div');
     els.charDetail.appendChild(holder);
+    // 字統網組字查詢與教育部字號互不依賴，各自非同步補進來；先掛好各自的
+    // 佔位容器，兩者無論誰先回來，顯示順序都固定(教育部在前、字統網在後)
+    const ziHolder = document.createElement('div');
+    els.charDetail.appendChild(ziHolder);
+    ziCompositionNote(char, detail)
+      .then((el) => { if (el && lastDetail === detail) ziHolder.appendChild(el); })
+      .catch(() => {});
     getMoeRefs(char).then((refs) => {
       if (lastDetail !== detail) return;
       const note = document.createElement('p');
