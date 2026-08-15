@@ -42,8 +42,9 @@ worker.addEventListener('error', (e) => {
 
 // 外部字典：字詳情面板會把全部連結一次列出(PUA 補充字除外——沒有正式碼位，
 // 外部字典查不到)。字統網是 legacy 版預設的 `ref`；其餘 URL 格式都驗證過
-// 可直接以字(或碼位)查詢——國學大師的格式出自其官方說明頁(站點有地區
-// 連線限制，未能直接實測)。Unihan 是 Unicode 官方資料庫，再罕見的正式
+// 可直接以字(或碼位)查詢——國學大全(原「國學大師」，已改名並搬到
+// gxdq.com；舊網域 guoxuedashi.net 這邊已連不上)的路徑格式不變，出自其
+// 官方說明頁。Unihan 是 Unicode 官方資料庫，再罕見的正式
 // 編碼字都有記錄，對擴充區生僻字特別有用。
 const EXTERNAL_DICTS = [
   { name: '字統網', url: (ch) => `https://zi.tools/zi/${encodeURIComponent(ch)}` },
@@ -51,7 +52,7 @@ const EXTERNAL_DICTS = [
   // moe 旗標：字詳情面板會非同步查教育部字號對照表(見 getMoeRefs)，查到就把
   // 這個「以字搜尋」的泛用連結原地換成一或多個字號直鏈(一字可兼多重身份)
   { name: '教育部異體字字典', moe: true, url: (ch) => `https://dict.variants.moe.edu.tw/search.jsp?QTP=0&WORD=${encodeURIComponent(ch)}` },
-  { name: '國學大師', url: (ch) => `https://www.guoxuedashi.net/zidian/so.php?sokeyzi=${encodeURIComponent(ch)}&kz=1` },
+  { name: '國學大全', url: (ch) => `https://www.gxdq.com/zidian/so.php?sokeyzi=${encodeURIComponent(ch)}&kz=1` },
   { name: '萌典', url: (ch) => `https://www.moedict.tw/${encodeURIComponent(ch)}` },
   { name: '維基詞典(中)', url: (ch) => `https://zh.wiktionary.org/wiki/${encodeURIComponent(ch)}` },
   { name: 'Wiktionary(英)', url: (ch) => `https://en.wiktionary.org/wiki/${encodeURIComponent(ch)}` },
