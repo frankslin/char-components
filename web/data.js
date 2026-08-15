@@ -133,6 +133,28 @@ export async function findMoeCode(code, baseUrl = './data/') {
   return { exact: hit ? { code, char: hit[1], cat: hit[2] || '' } : null, family };
 }
 
+// 全字庫(CNS11643)推測對照表:PUA 補充字 → CNS 字碼(cns.jsonl,由
+// extract_cns.py 以「完拆多重集比對 + 字形點陣比對」從 CNS 開放資料推測
+// 產生,是推測結果而非官方對照——呈現端要帶「請核對字形」的措辭)。
+// 單檔約 250KB,首次查詢才載入、之後共用同一個 promise;載入失敗一律當作
+// 無對照,呼叫端退回原本的呈現。
+let cnsMapPromise = null;
+
+/**
+ * 查一個 PUA 補充字推測對應的全字庫 CNS 字碼。
+ * @returns {Promise<string[]|null>} 「面-十六進位編碼」字串陣列(依比對信心
+ *   降冪,至多 3 個);無對照(或載入失敗)回 null
+ */
+export async function getCnsRefs(char, baseUrl = './data/') {
+  if (!cnsMapPromise) {
+    cnsMapPromise = fetchLines(`${baseUrl}cns.jsonl`)
+      .then((rows) => new Map(rows.map((row) => [row[0], row.slice(1)])))
+      .catch(() => new Map());
+  }
+  const map = await cnsMapPromise;
+  return map.get(char) ?? null;
+}
+
 /**
  * @param {string} baseUrl data/ 目錄的相對或絕對路徑（含結尾斜線）
  * @returns {Promise<{dt: string[], rt: string[], vt: Record<string,string>, kt: string[]}>}
