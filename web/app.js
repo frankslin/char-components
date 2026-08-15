@@ -1,4 +1,4 @@
-import { getMoeRefs, getMoeRefsMany, findMoeCode, loadRadicalTable } from './data.js';
+import { getMoeRefs, getMoeRefsMany, findMoeCode, getCnsRefs, loadRadicalTable } from './data.js';
 import { parseKeypad, parseRadicalPad } from './keypad.js';
 import { BLOCKS, blockInfo } from './blocks.js';
 import { RADICAL_ENTRIES } from './radicals.js';
@@ -554,28 +554,80 @@ function moeRefLink(ref) {
   return a;
 }
 
-// 字詳情裡「這個字自己查不到教育部字號」時的補充區塊：說明它是哪個字族的
-// 表外異體，並附上該字族的「查異體字」按鈕(點下去就會列出整族＋表外異體)。
-// 歸不了戶(所屬異體組的代表字也沒有字號、或根本沒有異體組)就回 null，維持
-// 原本「查不到就一行說明」的呈現。detail 是呼叫端的 lastDetail 快照。
-async function outsideVariantNote(char, detail) {
-  const fams = await outsideVariantFamilies(char).catch(() => []);
-  if (lastDetail !== detail || !fams.length) return null;
-  const wrap = document.createElement('div');
-  const note = document.createElement('p');
-  note.className = 'char-detail-note';
-  // 不寫「它是『人』的異體」——rt 同一組裡除了異體字形也有偏旁變形
-  // (亻𠆢𠂉 都掛在 人 底下)，斷定成異體會說得太滿；只說歸在哪個字族下，
-  // 正字由按鈕標籤呈現(moeFamilyButtons 會去反查)。
-  note.textContent = '《教育部異體字字典》未收此形；依全宋體異體表，它歸在下列字族之下（異體字形或偏旁變形）：';
-  const links = document.createElement('div');
-  links.className = 'char-detail-links';
-  // 一個字可能同時屬於多個異體組，而這些組的代表字又可能同屬一個教育部
-  // 字族(如 𫸏 掛在「明」與「𣷠」兩組下，兩者都是 A01784)——把 refs 併起來
-  // 交給 moeFamilyButtons 一次去重，避免畫出兩顆一模一樣的按鈕。
-  links.append(...moeFamilyButtons(fams.flatMap((f) => f.refs), detail));
-  wrap.append(note, links);
-  return wrap;
+// ---- 字詳情 metadata 表格 ----
+// 詳情面板的主體是一張固定欄位的「標籤｜值」兩欄表：每個字一律列出全部
+// metadata 類別，查無的欄位顯示「—」而不是整塊消失——使用者要能一眼看出
+// 「這個字有哪幾類資料、缺哪幾類」。各欄的值多為非同步查詢，先掛佔位列
+// (「…」)，資料回來再填；佔位/填值都以 lastDetail 快照防舊結果污染新詳情。
+function metaRow(table, label, opts = {}) {
+  const row = document.createElement('div');
+  row.className = 'meta-row';
+  const lab = document.createElement('div');
+  lab.className = 'meta-label';
+  lab.append(label);
+  // 推測性欄位(全字庫對照、字統網組字)掛「推測」小徽章，hover 說明比對方法
+  // 與「請核對字形」的提醒——表格裡放不下整句說明文案，收進 tooltip
+  if (opts.infer) {
+    const badge = document.createElement('span');
+    badge.className = 'badge-infer';
+    badge.textContent = '推測';
+    badge.dataset.tip = opts.infer;
+    lab.appendChild(badge);
+  }
+  const val = document.createElement('div');
+  val.className = 'meta-value';
+  if (opts.pending) {
+    val.classList.add('meta-none');
+    val.textContent = '…';
+  }
+  row.append(lab, val);
+  table.appendChild(row);
+  return val;
+}
+
+function metaFill(val, ...nodes) {
+  val.classList.remove('meta-none');
+  val.replaceChildren(...nodes);
+}
+
+function metaNone(val, text = '—') {
+  val.classList.add('meta-none');
+  val.replaceChildren(text);
+}
+
+function metaMuted(text) {
+  const s = document.createElement('span');
+  s.className = 'meta-muted';
+  s.textContent = text;
+  return s;
+}
+
+function extLink(name, href) {
+  const a = document.createElement('a');
+  a.className = 'char-detail-link';
+  a.href = href;
+  a.target = '_blank';
+  a.rel = 'noopener';
+  a.textContent = name;
+  return a;
+}
+
+// 全字庫(CNS11643)推測對照：兩萬多個「CNS 有收、但沒有標準 Unicode」的字,
+// 由 web/data/extract_cns.py 以完拆多重集比對＋字形點陣比對推測出其中約
+// 1.3 萬字對應的全宋體 PUA 補充字(方法與抽樣驗證見該腳本檔頭)。官網字形
+// 資訊頁的 URL 可由字碼直接算出:ID = 面數×65536 + 編碼十六進位值(由
+// ID=278613 → 蜟 4-4055 反推,實測 2024 版官網對無 Unicode 字同樣適用)。
+// 這是推測結果而非官方對照,文案必須帶「請核對字形」。
+function cnsRefLink(code) {
+  const [plane, hex] = code.split('-');
+  const a = document.createElement('a');
+  a.className = 'char-detail-link';
+  a.href = `https://www.cns11643.gov.tw/wordView.jsp?ID=${Number(plane) * 65536 + parseInt(hex, 16)}`;
+  a.target = '_blank';
+  a.rel = 'noopener';
+  // 列標籤已寫明「全字庫」，連結文字只留字碼本身
+  a.textContent = `CNS ${code}`;
+  return a;
 }
 
 // 字統網(zi.tools)的組字查詢：PUA 補充字沒有正式碼位，不能像已編碼字那樣
@@ -583,11 +635,11 @@ async function outsideVariantNote(char, detail) {
 // IRG 工作集、喃字外字…)，且其 lookup API 能吃「純部件串」自行推斷 IDS 結構
 // (糸殿 → ⿰糸殿)、CORS 全開可前端直連。部件串由 worker 的 ziparts op 算好
 // (拆分部件經 vt 摺疊、PUA 部件遞迴展開成已編碼字，見 worker.js)。
-// 查詢失敗或無候選一律回 null 靜默隱藏——這是依賴第三方服務的加值功能，
-// 不能讓它的可用性影響字詳情本體。detail 是呼叫端的 lastDetail 快照。
-async function ziCompositionNote(char, detail) {
+// 查詢失敗或無候選回空陣列，由表格列顯示「—」——這是依賴第三方服務的
+// 加值功能，不能讓它的可用性影響字詳情本體。detail 是呼叫端的 lastDetail 快照。
+async function ziCandidates(char, detail) {
   const { parts } = await rpc('ziparts', { char });
-  if (lastDetail !== detail || !parts.length) return null;
+  if (lastDetail !== detail || !parts.length) return [];
   const seen = new Set();
   const cands = [];
   for (const p of parts) {
@@ -597,7 +649,7 @@ async function ziCompositionNote(char, detail) {
     } catch {
       continue;
     }
-    if (lastDetail !== detail) return null;
+    if (lastDetail !== detail) return [];
     const comps = [...p];
     for (const r of res.res ?? []) {
       // type 'zi' 的字串才是字目候選('lookup' 是它另附的部件檢索列表)；
@@ -609,30 +661,22 @@ async function ziCompositionNote(char, detail) {
       }
     }
   }
-  if (!cands.length) return null;
-  const wrap = document.createElement('div');
-  const note = document.createElement('p');
-  note.className = 'char-detail-note';
-  const label = parts.map((p) => [...p].join('＋')).join('」「');
-  note.textContent = `字統网收有未編碼字的組字(IDS)條目，依拆分「${label}」查得下列候選（結構由字統网推斷，未必同字，請核對字形）：`;
-  const links = document.createElement('div');
-  links.className = 'char-detail-links';
-  for (const cont of cands.slice(0, 4)) {
-    const a = document.createElement('a');
-    a.className = 'char-detail-link';
-    a.href = `https://zi.tools/zi/${encodeURIComponent(cont)}`;
-    a.target = '_blank';
-    a.rel = 'noopener';
-    // 條目文字獨立成 span 套漢字字型棧——IDS 結構符(⿰⿱…)系統 UI 字型
-    // 多半沒有字形，要靠 FSung webfont 切片顯示(見 style.css 的 .ids-text)
-    const ids = document.createElement('span');
-    ids.className = 'ids-text';
-    ids.textContent = cont;
-    a.append('字統网 ', ids);
-    links.appendChild(a);
-  }
-  wrap.append(note, links);
-  return wrap;
+  return cands.slice(0, 4);
+}
+
+function ziRefLink(cont) {
+  const a = document.createElement('a');
+  a.className = 'char-detail-link';
+  a.href = `https://zi.tools/zi/${encodeURIComponent(cont)}`;
+  a.target = '_blank';
+  a.rel = 'noopener';
+  // 條目文字獨立成 span 套漢字字型棧——IDS 結構符(⿰⿱…)系統 UI 字型
+  // 多半沒有字形，要靠 FSung webfont 切片顯示(見 style.css 的 .ids-text)
+  const ids = document.createElement('span');
+  ids.className = 'ids-text';
+  ids.textContent = cont;
+  a.appendChild(ids);
+  return a;
 }
 
 function showCharDetail(char, code, info) {
@@ -667,108 +711,138 @@ function showCharDetail(char, code, info) {
   });
   els.charDetail.appendChild(close);
 
-  const tip = chipTitle(code, info);
   const big = document.createElement('div');
   big.className = 'char-detail-char';
   if (isPua(code)) big.classList.add('pua-char');
   big.textContent = char;
+  els.charDetail.appendChild(big);
 
-  const meta = document.createElement('div');
-  meta.className = 'char-detail-meta';
-  meta.textContent = tip;
-
-  els.charDetail.append(big, meta);
-
-  // 外部字典查詢放最頂部(大字下方)，是詳情面板的主要動作。
-  // 教育部異體字字典的字號對照表(見 web/data/README.md 的 moe/ 分片)是按需
-  // 非同步載入的：先同步畫出不依賴它的部分，對照查回來後再補/換內容——
-  // 補之前用 lastDetail 檢查使用者是否已點開別的字，是就直接丟棄這次結果。
+  // metadata 表格：欄位順序固定＝可信度遞減(碼位/字源 → 官方對照 → 離線
+  // 推測 → 線上推斷 → 泛用搜尋)。各欄非同步查詢互不依賴，誰先回來誰先填,
+  // 列的位置不變;填之前用 lastDetail 快照確認使用者沒點開別的字。
   const detail = lastDetail;
+  const table = document.createElement('div');
+  table.className = 'char-detail-table';
+  els.charDetail.appendChild(table);
+
+  // 碼位：PUA 補充字明確標示是私有碼位、非正式編碼(本站碼位查詢仍可用,
+  // 也是分享這個字的唯一穩定寫法,所以照樣給出數值)
+  const vCode = metaRow(table, '碼位');
+  const mono = document.createElement('span');
+  mono.className = 'meta-mono';
+  mono.textContent = `U+${code.toString(16).toUpperCase()}`;
   if (isPua(code)) {
-    // PUA 補充字一般外部字典查不到，但其中四萬多字是《教育部異體字字典》
-    // 的字頭，有教育部字號就能直鏈官網對應頁面
-    const holder = document.createElement('div');
-    els.charDetail.appendChild(holder);
-    // 字統網組字查詢與教育部字號互不依賴，各自非同步補進來；先掛好各自的
-    // 佔位容器，兩者無論誰先回來，顯示順序都固定(教育部在前、字統網在後)
-    const ziHolder = document.createElement('div');
-    els.charDetail.appendChild(ziHolder);
-    ziCompositionNote(char, detail)
-      .then((el) => { if (el && lastDetail === detail) ziHolder.appendChild(el); })
-      .catch(() => {});
-    getMoeRefs(char).then((refs) => {
-      if (lastDetail !== detail) return;
-      const note = document.createElement('p');
-      note.className = 'char-detail-note';
-      if (refs) {
-        // 同一字可兼具多重身份(正字/異體/附字各有字號)，逐一列出
-        const links = document.createElement('div');
-        links.className = 'char-detail-links';
-        for (const ref of refs) links.appendChild(moeRefLink(ref));
-        links.append(...moeFamilyButtons(refs, detail));
-        note.textContent = '此字尚未正式編碼，暫用私有造字區(PUA)碼位，一般外部字典查不到；但它是《教育部異體字字典》的字頭，可由字號直達官網：';
-        holder.append(note, links);
-      } else {
-        note.textContent = '此字尚未正式編碼，目前暫用私有造字區(PUA)碼位，外部字典無法以碼位查詢，故不提供連結。';
-        holder.appendChild(note);
-        // 沒有自己的字號，但可能是某個字族的表外異體——查得到就補上歸戶說明
-        outsideVariantNote(char, detail).then((el) => { if (el) holder.appendChild(el); });
-      }
-    });
+    mono.dataset.tip = '全宋體暫用的私有造字區碼位，不是正式 Unicode；本站可用它檢索碼位';
+    metaFill(vCode, mono, metaMuted('私有碼位，尚未正式編碼'));
   } else {
-    const links = document.createElement('div');
-    links.className = 'char-detail-links';
-    let moeAnchor = null;
-    for (const dict of EXTERNAL_DICTS) {
-      const a = document.createElement('a');
-      a.className = 'char-detail-link';
-      a.href = dict.url(char);
-      a.target = '_blank';
-      a.rel = 'noopener';
-      a.textContent = dict.name;
-      links.appendChild(a);
-      if (dict.moe) moeAnchor = a;
-    }
-    els.charDetail.appendChild(links);
-    // 已編碼字：查到字號就把泛用的「以字搜尋」連結原地換成字號直鏈，
-    // 比搜尋更精準(搜尋同形字可能命中多筆或失敗)；查不到就維持原連結
-    getMoeRefs(char).then((refs) => {
-      if (lastDetail !== detail) return;
-      if (refs) {
-        moeAnchor.replaceWith(...refs.map(moeRefLink), ...moeFamilyButtons(refs, detail));
-        return;
-      }
-      // 已編碼但教育部沒收的字形：保留泛用的「以字搜尋」連結，另外補上
-      // 表外異體的歸戶說明(查得到才補)
-      outsideVariantNote(char, detail).then((el) => {
-        if (el) els.charDetail.insertBefore(el, links.nextSibling);
-      });
+    metaFill(vCode, mono);
+  }
+
+  // 字源：沿用結果區圖例的分類色點
+  const vSrc = metaRow(table, '字源');
+  const dot = document.createElement('span');
+  dot.className = `legend-dot blk-${info.cls}`;
+  const srcLabel = document.createElement('span');
+  srcLabel.textContent = info.label;
+  srcLabel.dataset.tip = info.desc;
+  metaFill(vSrc, dot, srcLabel);
+
+  const vSplit = metaRow(table, '拆分', { pending: true });
+  const vMoe = metaRow(table, '教育部異體字字典', { pending: true });
+
+  // 全字庫推測對照與字統網組字查詢只對 PUA 補充字有意義——已編碼字的
+  // 全字庫/字統網入口都在「外部字典」列(以字直查,不需要推測)
+  let vCns = null;
+  let vZi = null;
+  if (isPua(code)) {
+    vCns = metaRow(table, '全字庫 CNS11643', {
+      pending: true,
+      infer: '由部件與字形比對推測的對應（extract_cns.py），未必同字，請以官網字形核對',
+    });
+    vZi = metaRow(table, '字統网組字', {
+      pending: true,
+      infer: '依拆分部件請字統网推斷 IDS 結構的即時查詢，未必同字，請核對字形',
     });
   }
 
-  // 拆分樹：尊重「同字異拆」選項(對應 AGENTS.md 黃金案例的 \主 行為)——
-  // 未勾選只畫第一種拆法，但提示還有幾種；勾選則全部左右並排。
-  // 拆分資料在 worker 側，非同步取回；比照上面 moe 對照的模式，回來後用
-  // lastDetail 檢查使用者是否已點開別的字，是就直接丟棄這次結果。
+  const vDicts = metaRow(table, '外部字典');
+  if (isPua(code)) {
+    metaNone(vDicts, '無正式碼位，外部字典無法以字查詢');
+  } else {
+    metaFill(vDicts, ...EXTERNAL_DICTS.filter((dict) => !dict.moe)
+      .map((dict) => extLink(dict.name, dict.url(char))));
+  }
+
+  // 教育部字號(moe/ 分片按需載入)：查到字號＝字號直鏈＋「查異體字」按鈕；
+  // 查不到時退而查它歸在哪個字族之下(rt 的組代表字,見 outsideVariantFamilies)
+  // ——已編碼字同時保留泛用的「以字搜尋」連結當退路。
+  getMoeRefs(char).then((refs) => {
+    if (lastDetail !== detail) return;
+    if (refs) {
+      metaFill(vMoe, ...refs.map(moeRefLink), ...moeFamilyButtons(refs, detail));
+      return;
+    }
+    const fallback = [];
+    if (!isPua(code)) {
+      const moeDict = EXTERNAL_DICTS.find((dict) => dict.moe);
+      fallback.push(extLink('以字搜尋', moeDict.url(char)));
+    }
+    if (fallback.length) metaFill(vMoe, metaMuted('未收此形'), ...fallback);
+    else metaNone(vMoe, '未收此形');
+    // 不寫「它是『某』的異體」——rt 同一組裡除了異體字形也有偏旁變形
+    // (亻𠆢𠂉 都掛在 人 底下)，斷定成異體會說得太滿；只說歸在哪個字族下。
+    // 一字可屬多組、多組代表字又可能同屬一個字族,refs 併起來由
+    // moeFamilyButtons 一次去重。
+    outsideVariantFamilies(char).catch(() => []).then((fams) => {
+      if (lastDetail !== detail || !fams.length) return;
+      metaFill(vMoe, metaMuted('未收此形，依全宋體異體表歸於'),
+        ...moeFamilyButtons(fams.flatMap((f) => f.refs), detail), ...fallback);
+    });
+  });
+
+  if (vCns) {
+    getCnsRefs(char).then((codes) => {
+      if (lastDetail !== detail) return;
+      if (codes) metaFill(vCns, ...codes.map(cnsRefLink));
+      else metaNone(vCns);
+    }).catch(() => { if (lastDetail === detail) metaNone(vCns); });
+  }
+  if (vZi) {
+    ziCandidates(char, detail).then((cands) => {
+      if (lastDetail !== detail) return;
+      if (cands.length) metaFill(vZi, ...cands.map(ziRefLink));
+      else metaNone(vZi);
+    }).catch(() => { if (lastDetail === detail) metaNone(vZi); });
+  }
+
+  // 拆分：表格列記拆法數，樹本身太寬、畫在表格下方。尊重「同字異拆」選項
+  // (對應 AGENTS.md 黃金案例的 \主 行為)——未勾選只畫第一種拆法,列值提示
+  // 還有幾種;勾選則全部左右並排。終端部件不畫樹,列值直接說明。
   const d = els.subdivide.checked;
   rpc('tree', { char }).then(({ trees: all }) => {
     if (lastDetail !== detail) return;
-    const trees = d ? all : all.slice(0, 1);
-    if (!trees.length) return;
+    if (!all.length) {
+      metaNone(vSplit);
+      return;
+    }
+    // '(不再分解)' 是 getTree 對終端部件的哨兵;'╳' 是拆分資料本身的佔位符
+    // (dt 記作「字@╳」,exhaust 會原樣輸出)——兩者都不必畫樹
+    if (all.length === 1 && (all[0].text === '(不再分解)' || all[0].text === '╳')) {
+      metaFill(vSplit, metaMuted(all[0].text === '╳' ? '無拆分資料' : '終端部件，不再分解'));
+      return;
+    }
+    const hint = all.length === 1
+      ? '1 種拆法'
+      : d ? `${all.length} 種拆法` : `${all.length} 種拆法（僅畫第一種，勾選「同字異拆」顯示全部）`;
+    metaFill(vSplit, document.createTextNode(hint));
     const label = document.createElement('div');
     label.className = 'char-detail-label';
-    label.textContent = all.length > 1 ? `拆分（${all.length} 種拆法）` : '拆分';
+    label.textContent = '拆分';
     els.charDetail.appendChild(label);
     const wrap = document.createElement('div');
     wrap.className = 'split-trees';
-    for (const t of trees) wrap.appendChild(buildSplitTree(char, t.text));
+    for (const t of (d ? all : all.slice(0, 1))) wrap.appendChild(buildSplitTree(char, t.text));
     els.charDetail.appendChild(wrap);
-    if (!d && all.length > 1) {
-      const note = document.createElement('p');
-      note.className = 'char-detail-note';
-      note.textContent = `另有 ${all.length - 1} 種拆法，勾選「同字異拆」可全部顯示。`;
-      els.charDetail.appendChild(note);
-    }
   });
 }
 

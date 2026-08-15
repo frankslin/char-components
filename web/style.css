@@ -38,6 +38,7 @@
   --accent: #2563eb;
   --exact: #15803d;
   --regu: #b45309;
+  --infer-bg: #fffbeb; /* 「推測」徽章底色(琥珀-50,文字用 --regu 同族) */
   /* 字源色：低飽和的淺色底 + 同色系虛線框，dot 用稍深一級的同色 */
   --blk-s: 30%;
   --blk-bg-l: 93%;
@@ -56,6 +57,7 @@
     --accent: #7aa2ff;
     --exact: #6fd88a;
     --regu: #f0a35e;
+    --infer-bg: #3a3122;
     --blk-s: 25%;
     --blk-bg-l: 21%;
     --blk-border-l: 38%;
@@ -633,13 +635,6 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   color: var(--muted);
 }
 
-.char-detail-note {
-  margin: 0;
-  font-size: 13px;
-  color: var(--muted);
-  line-height: 1.6;
-}
-
 .char-detail-char {
   font-family: var(--font-han);
   font-size: calc(3.5rem * var(--font-nudge));
@@ -648,12 +643,76 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   padding: 0.5rem 0;
 }
 
-.char-detail-meta {
+/* 字詳情 metadata 表格：固定欄位的「標籤｜值」兩欄列表,只用橫向細分隔線
+   (無外框、無斑馬紋),查無的欄位顯示 muted 的「—」——每個字一律列出全部
+   類別,使用者一眼看出這個字有哪幾類資料、缺哪幾類 */
+.char-detail-table {
+  margin: 0.25rem 0 0.5rem;
+  text-align: left;
+}
+
+.meta-row {
+  display: flex;
+  gap: 0.6rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--border);
+  align-items: baseline;
+}
+
+.meta-row:last-child { border-bottom: none; }
+
+.meta-label {
+  flex: 0 0 6.5em;
   font-size: 12px;
   color: var(--muted);
-  text-align: center;
-  margin-bottom: 0.75rem;
+  line-height: 1.5;
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  flex-wrap: wrap;
 }
+
+.meta-value {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.45rem;
+  align-items: center;
+}
+
+.meta-value.meta-none { color: var(--muted); }
+.meta-muted { color: var(--muted); }
+
+.meta-mono {
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 12px;
+}
+
+/* 「推測」徽章：語意色(琥珀)小藥丸,只掛在推測性欄位的標籤旁,
+   hover 有比對方法與「請核對字形」的完整說明 */
+.badge-infer {
+  font-size: 11px;
+  line-height: 1.5;
+  padding: 0 0.4rem;
+  border-radius: 9999px;
+  background: var(--infer-bg);
+  color: var(--regu);
+}
+
+/* 表格值欄裡的連結/按鈕比獨立按鈕列緊湊(表格本身已提供分組結構,
+   不需要大按鈕的視覺重量) */
+.meta-value .char-detail-link {
+  font-size: 12px;
+  padding: 0.15rem 0.5rem;
+  border-radius: 6px;
+}
+
+/* 字源列複用圖例的分類色點;「基本」區與圖例同款的中性底特例 */
+.meta-value .legend-dot { flex: 0 0 auto; }
+.meta-value .legend-dot.blk-bmp { background: var(--bg-subtle); border: 1px solid var(--border-strong); }
 
 .char-detail-label {
   font-size: 12px;
