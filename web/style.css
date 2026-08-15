@@ -702,11 +702,13 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   color: var(--regu);
 }
 
-/* 表格值欄裡的連結/按鈕比獨立按鈕列緊湊(表格本身已提供分組結構,
-   不需要大按鈕的視覺重量) */
+/* 表格值欄裡的連結/按鈕比獨立按鈕列略緊湊一級(表格本身已提供分組結構,
+   不需要大按鈕的視覺重量)，但**只小一級**：曾經壓到 12px/0.15rem
+   (高 26px，桌機難點、手機遠低於 44px 觸控目標)，比表格化之前的
+   14px/0.4rem(高 36px)小掉一大截，實際使用時整個面板都覺得「縮水」。 */
 .meta-value .char-detail-link {
-  font-size: 12px;
-  padding: 0.15rem 0.5rem;
+  font-size: 13px;
+  padding: 0.32rem 0.7rem;
   border-radius: 6px;
 }
 
@@ -980,6 +982,12 @@ footer a:hover { text-decoration: underline; }
   .keypad-cat { gap: 4px; padding: 0.3rem 0; }
   /* 抽屜很矮，排列方式的切換也要撐到好按的觸控目標 */
   .pad-tab { padding: 0.62rem 0.5rem; font-size: 14px; }
+  /* 字詳情表格裡的字典連結/「查異體字」鈕同理：桌機那級緊湊尺寸在手機上
+     點不準(外部字典一列十來顆、彼此又貼得近，誤觸就是開錯分頁) */
+  .meta-value .char-detail-link {
+    font-size: 14px;
+    padding: 0.5rem 0.85rem;
+  }
 }
 
 /* 觸屏裝置沒有 hover，tooltip 只會在點按時閃一下，直接停用
