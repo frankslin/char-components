@@ -155,6 +155,32 @@ export async function getCnsRefs(char, baseUrl = './data/') {
   return map.get(char) ?? null;
 }
 
+// 字統网(zi.tools)的 IDS：PUA 補充字 → IDS(ids.jsonl,由 extract_ids.py 以
+// 教育部字號把字統网的異體字 IDS 接到全宋體 PUA 碼位)。這是按字號查表的
+// 對照,不是由部件推斷的,呈現端不必掛「推測」。單檔約 1.5MB,首次開 PUA
+// 字詳情才載入、之後共用同一個 promise;載入失敗一律當作無資料,呼叫端
+// 退回線上組字查詢。
+let idsMapPromise = null;
+
+/**
+ * 查一個 PUA 補充字在字統网的 IDS。
+ * @returns {Promise<{ids: string, code: string}[]|null>} 每筆是一條 IDS 與
+ *   它所依據的教育部字號(一字兼多個字號且寫法不同時才會多於一筆;ids 只有
+ *   一個字時表示字統网視為與該已編碼字同形);無資料(或載入失敗)回 null
+ */
+export async function getIdsRefs(char, baseUrl = './data/') {
+  if (!idsMapPromise) {
+    idsMapPromise = fetchLines(`${baseUrl}ids.jsonl`)
+      .then((rows) => new Map(rows.map((row) => [row[0], row.slice(1)])))
+      .catch(() => new Map());
+  }
+  const flat = (await idsMapPromise).get(char);
+  if (!flat) return null;
+  const refs = [];
+  for (let i = 0; i + 1 < flat.length; i += 2) refs.push({ ids: flat[i], code: flat[i + 1] });
+  return refs;
+}
+
 /**
  * @param {string} baseUrl data/ 目錄的相對或絕對路徑（含結尾斜線）
  * @returns {Promise<{dt: string[], rt: string[], vt: Record<string,string>, kt: string[]}>}

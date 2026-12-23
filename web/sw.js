@@ -19,9 +19,9 @@
 //
 // 版本號：改動 APP_FILES 內容、或名單裡任何檔案本身的內容時，記得把
 // CACHE_NAME 版號 +1，否則使用者裝置上的舊快取不會更新。
-// (web/data/cns.jsonl 比照 moe/ 分片,不預抓、查過才順手快取;獨立頁面
+// (web/data/cns.jsonl、ids.jsonl 比照 moe/ 分片,不預抓、查過才順手快取;獨立頁面
 // bsh.html/bsh.js/bsh.css 與 data/bsh.jsonl 同樣不預抓)
-const CACHE_NAME = 'char-components-app-v4';
+const CACHE_NAME = 'char-components-app-v5';
 const APP_FILES = [
   './',
   './index.html',

@@ -1,4 +1,4 @@
-import { getMoeRefs, getMoeRefsMany, findMoeCode, getCnsRefs, loadRadicalTable } from './data.js';
+import { getMoeRefs, getMoeRefsMany, findMoeCode, getCnsRefs, getIdsRefs, loadRadicalTable } from './data.js';
 import { parseKeypad, parseRadicalPad } from './keypad.js';
 import { BLOCKS, blockInfo } from './blocks.js';
 import { RADICAL_ENTRIES } from './radicals.js';
@@ -586,6 +586,18 @@ function metaRow(table, label, opts = {}) {
   return val;
 }
 
+// 列建好之後才知道這一欄是不是推測來的(字統网那列:查得到字號對照的 IDS
+// 就不是推測,查不到才退回線上組字)——事後改列標籤並補掛「推測」徽章。
+function metaRelabel(val, label, infer) {
+  const lab = val.previousElementSibling;
+  lab.replaceChildren(label);
+  const badge = document.createElement('span');
+  badge.className = 'badge-infer';
+  badge.textContent = '推測';
+  badge.dataset.tip = infer;
+  lab.appendChild(badge);
+}
+
 function metaFill(val, ...nodes) {
   val.classList.remove('meta-none');
   val.replaceChildren(...nodes);
@@ -680,6 +692,34 @@ function ziRefLink(cont) {
   return a;
 }
 
+// 字統网的 IDS(ids.jsonl,按教育部字號查表,見 data.js 的 getIdsRefs)。
+// 字統网的 IDS 是擴充寫法:#(…) 是筆畫序列描述的部件、[…]/{…} 是註記,
+// 帶這些的條目 /zi/ 頁面不保證開得了,只顯示文字不給連結。ids 只有一個
+// 已編碼字時是「字統网視為與該字同形」,連到那個字的頁面並明講。
+function idsRefNode({ ids, code }) {
+  const text = document.createElement('span');
+  text.className = 'ids-text';
+  text.textContent = ids;
+  const single = [...ids].length === 1;
+  const tip = single
+    ? `字統网視為與「${ids}」同形（依教育部字號 ${code}），請核對字形`
+    : `字統网的 IDS（依教育部字號 ${code}）`;
+  if (/[#\[{]/.test(ids)) {
+    text.classList.add('ids-plain');
+    text.dataset.tip = `${tip}；含字統网的擴充寫法，非標準 IDS`;
+    return text;
+  }
+  const a = document.createElement('a');
+  a.className = 'char-detail-link';
+  a.href = `https://zi.tools/zi/${encodeURIComponent(ids)}`;
+  a.target = '_blank';
+  a.rel = 'noopener';
+  a.dataset.tip = tip;
+  if (single) a.append('＝ ');
+  a.appendChild(text);
+  return a;
+}
+
 function showCharDetail(char, code, info) {
   lastDetail = { char, code, info };
   setSideView('detail');
@@ -751,8 +791,10 @@ function showCharDetail(char, code, info) {
   const vSplit = metaRow(table, '拆分', { pending: true });
   const vMoe = metaRow(table, '教育部異體字字典', { pending: true });
 
-  // 全字庫推測對照與字統網組字查詢只對 PUA 補充字有意義——已編碼字的
-  // 全字庫/字統網入口都在「外部字典」列(以字直查,不需要推測)
+  // 全字庫推測對照與字統網 IDS 只對 PUA 補充字有意義——已編碼字的
+  // 全字庫/字統網入口都在「外部字典」列(以字直查,不需要推測)。
+  // 字統網那列先當成「IDS」(按字號查表,不是推測);ids.jsonl 查無此字時才
+  // 改名「字統网組字」、補掛推測徽章並退回線上組字查詢(見下方)。
   let vCns = null;
   let vZi = null;
   if (isPua(code)) {
@@ -760,10 +802,7 @@ function showCharDetail(char, code, info) {
       pending: true,
       infer: '由部件與字形比對推測的對應（extract_cns.py），未必同字，請以官網字形核對',
     });
-    vZi = metaRow(table, '字統网組字', {
-      pending: true,
-      infer: '依拆分部件請字統网推斷 IDS 結構的即時查詢，未必同字，請核對字形',
-    });
+    vZi = metaRow(table, '字統网 IDS', { pending: true });
   }
 
   const vDicts = metaRow(table, '外部字典');
@@ -809,10 +848,19 @@ function showCharDetail(char, code, info) {
     }).catch(() => { if (lastDetail === detail) metaNone(vCns); });
   }
   if (vZi) {
-    ziCandidates(char, detail).then((cands) => {
-      if (lastDetail !== detail) return;
-      if (cands.length) metaFill(vZi, ...cands.map(ziRefLink));
-      else metaNone(vZi);
+    getIdsRefs(char).then((refs) => {
+      if (lastDetail !== detail) return null;
+      if (refs) {
+        metaFill(vZi, ...refs.map(idsRefNode));
+        return null;
+      }
+      metaRelabel(vZi, '字統网組字',
+        '依拆分部件請字統网推斷 IDS 結構的即時查詢，未必同字，請核對字形');
+      return ziCandidates(char, detail).then((cands) => {
+        if (lastDetail !== detail) return;
+        if (cands.length) metaFill(vZi, ...cands.map(ziRefLink));
+        else metaNone(vZi);
+      });
     }).catch(() => { if (lastDetail === detail) metaNone(vZi); });
   }
 
