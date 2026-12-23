@@ -1,0 +1,141 @@
+/* bsh.html(全宋體 × BabelStone 對照頁)專用樣式；色彩變數沿用 style.css。 */
+
+.bsh-page {
+  /* 這頁沒有右側部件鍵盤，不用留 --sidebar-w 的空間 */
+  padding: 1.5rem 1.5rem 3rem;
+  max-width: 72rem;
+  margin: 0 auto;
+}
+
+.bsh-page header a { color: var(--accent); text-decoration: none; margin-left: 0.25rem; }
+
+.bsh-intro {
+  font-size: 13px;
+  color: var(--fg);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.75rem 1rem;
+  margin-bottom: 1rem;
+}
+.bsh-intro p { margin: 0.4rem 0; }
+.bsh-intro ul { margin: 0.25rem 0; padding-left: 1.25rem; }
+.bsh-intro li { margin: 0.2rem 0; }
+.bsh-intro a { color: var(--accent); }
+.bsh-caveat { color: var(--muted); }
+
+.bsh-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+  align-items: center;
+  margin-bottom: 0.75rem;
+}
+.bsh-controls fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+}
+.bsh-controls legend {
+  float: left;
+  color: var(--muted);
+  margin-right: 0.25rem;
+}
+.bsh-controls label { display: inline-flex; gap: 0.25rem; align-items: center; }
+.bsh-sort, .bsh-find { color: var(--muted); white-space: nowrap; }
+.bsh-controls select, .bsh-controls input[type=search] {
+  font: inherit;
+  color: var(--fg);
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  padding: 0.2rem 0.4rem;
+}
+.bsh-find input { width: 16rem; max-width: 60vw; }
+
+.bsh-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr));
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.bsh-card {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  padding: 0.4rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.bsh-card.tier2 { border-style: dashed; border-color: var(--border-strong); }
+
+.bsh-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0.25rem; }
+
+.bsh-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0.2rem 0;
+  border-radius: 6px;
+  color: inherit;
+  text-decoration: none;
+}
+a.bsh-cell:hover { background: var(--bg-subtle); }
+
+.bsh-glyph {
+  font-size: calc(2.6rem * var(--font-nudge));
+  line-height: 1.15;
+}
+/* 兩邊都強制只用各自的字型：私用區碼位換字型會變成不相干的字(AGENTS.md 約束 5)。
+   BabelStone 的 PUA 在 BMP，系統字型也可能有同碼位的字形，更不能回退。 */
+.bsh-font { font-family: 'BabelStone Han Basic', 'BabelStone Han Extra', 'BabelStone Han PUA'; }
+
+.bsh-code {
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 10.5px;
+  color: var(--muted);
+  text-align: center;
+  white-space: pre-line;
+}
+
+.bsh-meta {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+}
+.bsh-score { font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; color: var(--muted); }
+
+.bsh-route {
+  font-size: 11px;
+  padding: 0 0.4rem;
+  border-radius: 9999px;
+  border: 1px solid currentColor;
+  white-space: nowrap;
+}
+.route-ids { color: var(--accent); }
+.route-glyph { color: var(--exact); }
+.route-ivs { color: var(--regu); }
+
+.bsh-pager {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  justify-content: center;
+  align-items: center;
+  margin-top: 1rem;
+}
+
+@media (max-width: 40rem) {
+  .bsh-page { padding: 1rem 1rem 2rem; }
+  .bsh-grid { grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); }
+  .bsh-glyph { font-size: calc(2.2rem * var(--font-nudge)); }
+  .bsh-find input { flex: 1; width: auto; min-width: 0; max-width: none; }
+  .bsh-find { flex: 1 1 100%; }
+}

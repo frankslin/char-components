@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>全宋體 × BabelStone 未編碼字對照</title>
+<link rel="stylesheet" href="style.css">
+<!-- BabelStone Han 的 webfont 切片(Basic/Extra 含 IVS、PUA 1.484)，版號鎖死，
+     必須與產生 data/bsh.jsonl 時用的字型版本一致(見 data/extract_bsh.py) -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@free-fonts/babelstone-han@1.1.0/babelstone-han.css">
+<link rel="stylesheet" href="bsh.css">
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#16181c" media="(prefers-color-scheme: dark)">
+</head>
+<body>
+<div class="page bsh-page">
+<header>
+  <h1>全宋體 × BabelStone Han 未編碼字對照</h1>
+  <p class="subtitle">兩套字型各自用私用區(PUA)收錄了一批 Unicode 尚未編碼的字，碼位互不相干。這裡列出由部件與字形比對推測為同一字形的配對。<a href="./">← 回部件檢索</a></p>
+</header>
+
+<section class="bsh-intro">
+  <p><b>全宋體</b>的補充字放在 15/16 平面私用區；<b>BabelStone Han</b> 的未編碼字放在 BMP 私用區 U+E080–F8DE（BabelStone Han PUA），另有一批「可統一的字形變體」以異體字序列（IVS，基底字＋VS17…）收在 Basic/Extra 裡。兩邊都會回收重用私用碼位，所以本表<b>只適用於下列版本</b>：全宋體 Unicode 17.0（部件檢索 0.9.8.4 批次，即本站使用的版本）；BabelStone Han Basic/Extra 18.0.1、PUA 1.484。</p>
+  <p>比對方法（詳見 <a href="https://github.com/frankslin/char-components/blob/main/web/data/extract_bsh.py" target="_blank" rel="noopener">data/extract_bsh.py</a>）：</p>
+  <ul>
+    <li><span class="bsh-route route-ids">部件</span> BabelStone 的 IDS 展開成部件多重集，對上本站拆分資料；再檢查部件層與左右/上下結構是否一致，並以字形點陣相似度（IoU）驗證。</li>
+    <li><span class="bsh-route route-glyph">字形</span> 沒有部件候選的字，直接在全宋體全部補充字裡找字形最接近者，只收相似度 ≥ 0.75 的。</li>
+    <li><span class="bsh-route route-ivs">IVS</span> BabelStone 異體字序列的字形，對上全宋體補充字，且須明顯比基底字預設字形更像。IVS 與預設字形往往只差一兩筆，點陣比對分辨不出，所以只有輪廓幾乎相同（IoU ≥ 0.85）的才自動接受，其餘都列為待覆核。</li>
+  </ul>
+  <p class="bsh-caveat">這是<b>推測</b>對照，不是任何一方的官方資料。「待覆核」是部件、結構或字形證據不足的配對，錯的不少，請以字形自行判斷。相似度是兩套字型各自渲染後的點陣 IoU，筆形風格不同的同一字也常只有 0.3–0.6。</p>
+</section>
+
+<div class="bsh-controls">
+  <fieldset>
+    <legend>比對路線</legend>
+    <label><input type="checkbox" name="route" value="ids" checked> 部件</label>
+    <label><input type="checkbox" name="route" value="glyph" checked> 字形</label>
+    <label><input type="checkbox" name="route" value="ivs" checked> IVS</label>
+  </fieldset>
+  <fieldset>
+    <legend>信心</legend>
+    <label><input type="checkbox" name="tier" value="1" checked> 自動接受</label>
+    <label><input type="checkbox" name="tier" value="2"> 待覆核</label>
+  </fieldset>
+  <label class="bsh-sort">排序
+    <select id="sort">
+      <option value="fsung">全宋體碼位</option>
+      <option value="bsh">BabelStone 碼位</option>
+      <option value="score">相似度（高→低）</option>
+      <option value="score-asc">相似度（低→高）</option>
+    </select>
+  </label>
+  <label class="bsh-find">篩選
+    <input id="find" type="search" placeholder="貼上字或碼位，如 U+F5A87、E080" autocomplete="off">
+  </label>
+</div>
+
+<div class="result-meta"><span id="status">載入中…</span></div>
+<div id="grid" class="bsh-grid"></div>
+<nav id="pager" class="bsh-pager"></nav>
+
+<footer>
+  全宋體：<a href="https://fgwang.blogspot.com/2025/09/unicode-17.html" target="_blank" rel="noopener">WFG</a>，僅限非商業用途。
+  BabelStone Han：Andrew West，<a href="https://github.com/babelstone/babelstonehan-ufo" target="_blank" rel="noopener">babelstonehan-ufo</a>（Arphic Public License），webfont 切片取自
+  <a href="https://github.com/free-fonts-npm/BabelStoneHan-UFO-Fonts" target="_blank" rel="noopener">@free-fonts/babelstone-han</a>。
+  部件資料：<a href="https://github.com/babelstone/babelstonehan-ufo/releases/tag/PUAv1.484" target="_blank" rel="noopener">IDS_PUA.TXT</a>（PUAv1.484）。
+</footer>
+</div>
+<script type="module" src="bsh.js"></script>
+</body>
+</html>

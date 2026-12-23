@@ -140,6 +140,22 @@
 - **這是推測對照，不是官方資料**：方法是「完拆多重集比對（部件代號的語意用約束傳播從 7.7 萬個雙方都有的編碼字學出來，校準 recall 90.1%、唯一候選正確率 97.6%）＋字形點陣比對（全宋體 vs TW-Sung-Plus 各渲染後算 IoU，雙峰分布，用來擋部件多重集碰巧相同的誤配、並在多候選間消歧）」，門檻與抽樣驗證記錄見 `extract_cns.py` 檔頭。UI 呈現一律帶「請以官網字形核對」。
 - 重新產生需要 CNS 開放資料目錄與 TW-Sung-Plus 字型（都不進 repo，來源見 `extract_cns.py` 檔頭；使用者另收集有 `free-fonts-npm/TW-CNS11643-Fonts` 鏡像）＋`deps/fonts/` 的全宋體（版本必須與 `dt.jsonl` 一致）。`dt`/字型改版後應重跑。
 
+### `bsh.jsonl` — PUA 補充字 ↔ BabelStone Han 未編碼字/IVS 字形推測對照表
+
+**不是**從 `legacy/部件檢索.htm` 抽出來的（`extract.py` 不會產生也不會覆寫），由 `extract_bsh.py` 推測產生，供獨立頁面 `web/bsh.html` 列表用。BabelStone Han（Andrew West）的未編碼字放在 **BMP** 私用區 U+E080–F8DE（BabelStone Han PUA），另有兩千多個可統一的字形變體以 IVS 收在 Basic/Extra 裡；兩邊碼位不重疊、也不能互查，而且兩邊都會回收重用私用碼位，所以本表**鎖定版本**：全宋體同 `dt.jsonl`；BabelStone Basic/Extra `v18.0.1`、PUA `PUAv1.484`（皆取自 [babelstonehan-ufo](https://github.com/babelstone/babelstonehan-ufo) 的 GitHub release——BabelStone 官網已停止維護，不再以官網檔案為來源）。
+
+一行一筆 JSON 陣列，按全宋體碼位、再按 BabelStone 端排序：
+
+```
+["<全宋體PUA字>", "<BabelStone字或IVS序列>", <IoU>, "<路線>", <tier>, <結構分>]
+```
+
+- 路線：`ids`（BabelStone `IDS_PUA.TXT` 展開成 dt 終端部件多重集找候選，再以部件層比對、左右/上下結構對齊、字形 IoU 三道驗證）、`glyph`（無部件候選，全宋體全部 PUA 字形點陣最近鄰，IoU ≥ 0.75）、`ivs`（IVS 字形對全宋體 PUA 字，且須比基底字預設字形更像；IVS 與預設字形常只差一兩筆、點陣分辨不出，只有 IoU ≥ 0.85 的自動接受）。結構分：`ids` 是 IDS 對 dt 的左右/上下結構對齊分（對不齊為 `null`），`ivs` 是基底字對候選字的 dt 結構相似度，`glyph` 為 `null`。
+- tier：`1`＝自動接受、`2`＝待覆核（部件、結構或字形證據不足，錯的不少）。一個 BabelStone 字只留一個全宋體字；一個全宋體字若被多個 BabelStone 字配中，只留最好的一組為 tier 1，其餘降為 tier 2（輪廓幾乎相同的近重複字除外）。
+- 門檻都是按 IoU 分段抽樣目檢定出來的，記錄在 `extract_bsh.py` 檔頭。2026-09 實跑：`ids` 1,506＋185（待覆核）、`glyph` 86＋1、`ivs` 41＋115，共 1,934 行、全宋體 1,909 字（自動接受 1,633 組、1,628 字）。門檻經使用者逐字回報的錯配（U+108487、U+F0277、U+F084E、U+F53AE 等十餘例）修訂過，修訂緣由記錄在 `extract_bsh.py` 檔頭。IDS 部件比對拿 [babelstone/IDS](https://github.com/babelstone/IDS)（官網 IDS.TXT 的 Web Archive 重建）的已編碼字對 dt 校準：recall 96.3%、唯一候選正確率 98.7%。
+- 另有 400 多組 IoU ≥ 0.9，輪廓幾乎一模一樣——看起來全宋體有部分補充字的字形取自 BabelStone（或兩者同源）。
+- **這是推測對照，不是官方資料**；`dt`/全宋體或 BabelStone 任一方改版後都應重跑（輸入檔與下載指令見 `extract_bsh.py` 檔頭）。
+
 ### `moe/` — 字頭 ↔ 教育部異體字字典字號對照表（分片）
 
 **不是**從 `legacy/部件檢索.htm` 抽出來的，來源是 WFG 另行發布的《[教育部異體字索引字典](https://fgwang.blogspot.com/2021/12/blog-post_29.html)》離線字典（mdx，本表基於第七版、CreationDate 2025-9-24）。收錄《教育部異體字字典》全部 96,933 個字頭（正字 29,920＋異體 74,381＋附字 2,002，同字多重身份合併計）的字號對照，其中 41,521 個是全宋體的 PUA 補充字。`web/` 的字詳情面板用它把「外部字典查不到」的 PUA 字直鏈到教育部官網對應頁面，已編碼字則從「以字搜尋」升級為字號直鏈。

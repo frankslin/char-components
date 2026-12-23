@@ -13,7 +13,8 @@ web/
 ├── _headers     Cloudflare Pages/Netlify 的快取規則(字型切片長快取，wfg-fsung.css 短快取，.js 與 data/ 一律回源驗證——見下方部署注意)，做法比照 ../jigmo-webfonts
 ├── keypad.js    解析 kt.json 成 { icon, name, rows } 分類陣列、bt.json 成 { strokes, radicals } 筆畫陣列，供側邊鍵盤的兩種排列使用
 ├── blocks.js    字源(Unicode 區塊)分類的共用定義：色彩 class、圖例文字、篩選旗標字元
-└── app.js       DOM 組裝：查詢輸入、即時搜尋、部件鍵盤、字詳情(含拆分樹渲染)、字源圖例、結果渲染、複製到剪貼簿
+├── app.js       DOM 組裝：查詢輸入、即時搜尋、部件鍵盤、字詳情(含拆分樹渲染)、字源圖例、結果渲染、複製到剪貼簿
+└── bsh.html     獨立頁面「全宋體 × BabelStone Han 未編碼字對照」(bsh.js/bsh.css)，列出 data/bsh.jsonl 的推測配對；BabelStone 字型走 jsDelivr 上鎖版號的 @free-fonts/babelstone-han
 ```
 
 `web/` 除了字型之外沒有外部執行期相依：`data/` 是 vendored 進來的副本，程式碼零第三方套件。字型則由 `style.css` 開頭的 `@import` 指向 jsDelivr 上的 `wfg-fsung-webfonts@1.1.0`（版號鎖死）——分片修成真正的 woff2、整包降到約 80MB 之後才進得了 jsDelivr 的 150MB 上限；更早試過的 unpkg 因為代理 npm registry 的延遲不穩定而放棄。`web/webfonts/wfg-fsung/` 的 vendored 副本仍然保留、仍由 `webfonts/build-wfg-fsung.py` 的 `sync_vendor_copy()` 與 repo 根目錄那份（給 npm 套件用的）自動同步，要離線或內網部署時把那行 `@import` 換回 `./webfonts/wfg-fsung/wfg-fsung.css` 就是完全自足的版本。
