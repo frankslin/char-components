@@ -29,6 +29,7 @@
 
 :root {
   color-scheme: light dark;
+  --page: #f3f4f6; /* 頁底；卡片/頂欄/側欄等「面」一律用 --bg */
   --bg: #ffffff;
   --bg-subtle: #f9fafb;
   --fg: #111827;
@@ -36,18 +37,21 @@
   --border: #e5e7eb;
   --border-strong: #d1d5db;
   --accent: #2563eb;
+  --accent-bg: #eff6ff;
+  --on-accent: #ffffff;
+  --tab-active: #ffffff;
+  --shadow-sm: 0 1px 2px rgb(17 24 39 / 6%);
   --exact: #15803d;
   --regu: #b45309;
   --infer-bg: #fffbeb; /* 「推測」徽章底色(琥珀-50,文字用 --regu 同族) */
-  /* 字源色：低飽和的淺色底 + 同色系虛線框，dot 用稍深一級的同色 */
-  --blk-s: 30%;
-  --blk-bg-l: 93%;
-  --blk-border-l: 72%;
-  --blk-dot-l: 60%;
+  /* 字源色：字塊上緣色條與圖例色點共用同一色 */
+  --blk-s: 45%;
+  --blk-dot-l: 58%;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
+    --page: #0f1114;
     --bg: #16181c;
     --bg-subtle: #1d2026;
     --fg: #e5e7eb;
@@ -55,12 +59,14 @@
     --border: #2e3238;
     --border-strong: #3f444c;
     --accent: #7aa2ff;
+    --accent-bg: #1c2740;
+    --on-accent: #0f1114; /* 深色模式主色偏亮，壓白字對比不足 */
+    --tab-active: #2e3238;
+    --shadow-sm: none;
     --exact: #6fd88a;
     --regu: #f0a35e;
     --infer-bg: #3a3122;
-    --blk-s: 25%;
-    --blk-bg-l: 21%;
-    --blk-border-l: 38%;
+    --blk-s: 38%;
     --blk-dot-l: 55%;
   }
 }
@@ -88,14 +94,19 @@
    這裡把 hidden 的優先權拉回來(依模式顯示選項用) */
 [hidden] { display: none !important; }
 
-/* 部件鍵盤是頁面級的固定側欄，主內容用右側 padding 讓出它的寬度 */
-:root { --sidebar-w: min(54vw, 56rem); }
-body.panel-collapsed { --sidebar-w: 10rem; }
+/* 部件鍵盤是頁面級的固定側欄(頂欄之下的一張卡片)，主內容用右側 padding
+   讓出它的寬度 */
+:root {
+  --topbar-h: 4.5rem;
+  --gutter: 1rem;
+  --sidebar-w: min(52vw, 56rem);
+}
+body.panel-collapsed { --sidebar-w: 15rem; }
 
 body {
   margin: 0;
   min-height: 100vh;
-  background: var(--bg);
+  background: var(--page);
   color: var(--fg);
   font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
   font-size: 14px;
@@ -103,8 +114,31 @@ body {
 }
 
 .page {
-  padding: 1.5rem calc(var(--sidebar-w) + 1.5rem) 3rem 1.5rem;
+  padding: var(--gutter) calc(var(--sidebar-w) + 2 * var(--gutter)) 2rem var(--gutter);
 }
+
+/* 頂欄：左品牌、中搜尋。左右兩欄都是 1fr，寬螢幕時搜尋框置中；變窄時
+   右側空欄先縮掉，品牌區不被壓縮。
+   z-index 只需要蓋過(沒有 z-index 的)側欄，讓部首名候選清單浮在上面。 */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  height: var(--topbar-h);
+  display: grid;
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, 40rem) minmax(0, 1fr);
+  align-items: center;
+  gap: 1.5rem;
+  margin: 0;
+  padding: 0 1.5rem;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+
+.brand { display: flex; align-items: center; gap: 0.75rem; }
+.brand-logo { display: block; border-radius: 10px; }
+.topbar h1 { font-size: 18px; line-height: 1.35; margin: 0; }
+.topbar .subtitle { font-size: 12px; }
 
 header { margin-bottom: 1.5rem; }
 
@@ -125,11 +159,33 @@ h1 {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: var(--shadow-sm);
+  padding: 1rem;
 }
 
+/* 輸入框與查詢鈕是同一個框：外框與焦點環畫在 .input-row 上。不能用
+   overflow:hidden 裁圓角，會把 .suggest 候選清單一起裁掉。 */
 .input-row {
   display: flex;
-  gap: 0.5rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: var(--bg);
+  box-shadow: var(--shadow-sm);
+}
+
+.input-row:has(#input:focus) {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+.input-row .btn-primary {
+  flex: 0 0 auto;
+  margin: 3px;
+  padding: 0 1.25rem;
+  border-radius: 7px;
 }
 
 .input-wrap {
@@ -144,10 +200,10 @@ h1 {
   min-width: 0;
   font-size: calc(1.25rem * var(--font-nudge));
   font-family: var(--font-han);
-  padding: 0.45rem 2.2rem 0.45rem 0.75rem;
-  border: 1px solid var(--border-strong);
-  border-radius: 6px;
-  background: var(--bg);
+  padding: 0.5rem 2.2rem 0.5rem 0.9rem;
+  border: none;
+  border-radius: 10px;
+  background: none;
   color: var(--fg);
 }
 
@@ -212,11 +268,8 @@ h1 {
   border-top: 1px solid var(--border);
 }
 
-#input:focus {
-  outline: 2px solid var(--accent);
-  outline-offset: -1px;
-  border-color: var(--accent);
-}
+/* 焦點環由 .input-row:has(#input:focus) 畫 */
+#input:focus { outline: none; }
 
 button {
   font-size: 14px;
@@ -234,7 +287,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .btn-primary {
   background: var(--accent);
   border-color: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 
 .btn-primary:hover { filter: brightness(1.08); }
@@ -248,18 +301,29 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 .options {
   display: flex;
-  gap: 1rem;
+  gap: 0.5rem;
   flex-wrap: wrap;
   font-size: 13px;
   color: var(--muted);
 }
 
-.options label { display: flex; align-items: center; gap: 0.35rem; cursor: pointer; }
-.options input[type='checkbox'] { accent-color: var(--accent); }
+/* 選項膠囊：裡面仍是原生 checkbox，勾選狀態不只靠顏色辨識 */
+.options label {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  cursor: pointer;
+  padding: 0.25rem 0.7rem 0.25rem 0.55rem;
+  border: 1px solid var(--border);
+  border-radius: 9999px;
+}
+.options label:hover { border-color: var(--border-strong); }
+.options label:has(:checked) { color: var(--fg); background: var(--accent-bg); border-color: transparent; }
+.options input[type='checkbox'] { accent-color: var(--accent); margin: 0; }
 
 /* 輸入框用法提示(字號/碼位檢索的入口說明，放選項列之下、結果計數之上) */
 .input-hint {
-  margin: 0.35rem 0 0;
+  margin: 0;
   font-size: 12px;
   color: var(--muted);
 }
@@ -281,48 +345,73 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 .result-meta {
   display: flex;
-  gap: 1rem;
+  align-items: baseline;
+  gap: 0.25rem 1rem;
   flex-wrap: wrap;
   font-size: 13px;
   color: var(--muted);
   min-height: 1.25rem;
 }
 
+/* 命中數是這一列的主角，排到載入訊息前面 */
+#counter { order: -1; font-size: 14px; font-weight: 500; color: var(--fg); }
+#counter:empty { display: none; }
+
 #output {
-  display: flex;
-  flex-wrap: wrap;
-  align-content: flex-start;
-  gap: 0.3rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(3.75rem, 1fr));
+  align-content: start;
+  gap: 0.375rem;
   min-height: 3rem;
 }
 
 .truncated-note {
-  flex-basis: 100%;
+  grid-column: 1 / -1;
   font-size: 13px;
   color: var(--muted);
   padding-top: 0.25rem;
 }
 
-/* 結果字塊：低飽和的字源淺色底 + 同色系虛線框；「基本」區維持中性。
-   命中類型只動文字：精確=綠、正體=橙、僅正體命中=淡化。 */
+/* 結果字塊：上緣色條＝字源(「基本」區維持中性灰)，中間大字，下方碼位。
+   命中類型只動字的顏色：精確=綠、正體=橙、僅正體命中=淡化。
+   --font-nudge 只乘在字上；欄寬由 #output 的網格決定，字型到貨翻轉係數時
+   版面不會跟著動。 */
 .char-chip {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.3rem;
+  min-width: 0;
+  overflow: hidden;
   font-family: var(--font-han);
-  font-size: calc(1.5rem * var(--font-nudge));
-  line-height: 1;
-  padding: 0.35rem 0.45rem;
+  font-weight: 400;
+  padding: 0.6rem 0.1rem 0.3rem;
   border-radius: 6px;
-  border: 1px dashed hsl(var(--blk-h, 0) var(--blk-s) var(--blk-border-l));
-  background: hsl(var(--blk-h, 0) var(--blk-s) var(--blk-bg-l));
+  border: 1px solid var(--border);
+  background: var(--bg);
+  box-shadow: inset 0 3px 0 hsl(var(--blk-h, 0) var(--blk-s) var(--blk-dot-l));
   color: var(--fg);
   cursor: pointer;
 }
 
-.char-chip.blk-bmp {
-  border-color: var(--border);
-  background: var(--bg-subtle);
+.char-chip.blk-bmp { box-shadow: inset 0 3px 0 var(--border-strong); }
+
+.char-chip:hover { border-color: var(--accent); background: var(--accent-bg); }
+
+.chip-char {
+  font-size: calc(1.9rem * var(--font-nudge));
+  line-height: 1.1;
 }
 
-.char-chip:hover { border-color: var(--accent); }
+.chip-code {
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 10px;
+  font-weight: 400;
+  line-height: 1.3;
+  color: var(--muted);
+}
 
 /* 補充字(PUA 碼位)必須用全宋體渲染，不走系統字型 */
 .pua-char { font-family: var(--font-pua); }
@@ -333,26 +422,30 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .char-chip.hit-regu1 { font-weight: 600; color: var(--regu); }
 
 /* 表外異體字(字號查詢時補進來的、教育部沒收的字形)：主要靠上方的
-   .result-divider 小標分區，字塊本身只做輕微區隔——字源底色照舊(那是
-   Unicode 區塊資訊，跟收錄與否無關)，外框改點線。 */
+   .result-divider 小標分區，字塊本身只做輕微區隔——字源色條照舊(那是
+   Unicode 區塊資訊，跟收錄與否無關)，外框改虛線。 */
 .char-chip.hit-outside {
-  border-style: dotted;
-  border-color: var(--muted);
+  border-style: dashed;
+  border-color: var(--border-strong);
 }
 
 /* 教育部字號的第三層字形(A01784-016-7 這種，掛在某個異體之下)：字號順序
    本來就讓它們緊跟在所屬的異體後面，這裡只做「從屬」的視覺標示——字塊
    略縮、前面加一個淡色的點，不另外分區，以免打散字號順序、讓 -016-x 跟
    它所屬的 -016 分家。 */
-.char-chip.chip-sub {
-  font-size: calc(1.25rem * var(--font-nudge));
-  align-self: center;
-}
+.char-chip.chip-sub .chip-char { font-size: calc(1.55rem * var(--font-nudge)); }
 
+/* 前導點用 CSS 畫，不用「˙」字元：PUA 字塊強制走全宋體，那裡的「˙」是
+   全形寬度，會把字擠偏。 */
 .char-chip.chip-sub::before {
-  content: "˙";
-  color: var(--muted);
-  margin-right: 0.1em;
+  content: "";
+  position: absolute;
+  left: 5px;
+  top: 42%;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--muted);
 }
 
 /* 附錄字(教育部原始類別標「附」的身份，全表 2002 個)：右上角掛一個小
@@ -360,18 +453,21 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
    看不出來；用文字而非顏色，是因為顏色已經被字源與命中類型佔滿了。 */
 .char-chip.chip-appendix::after {
   content: "附";
+  position: absolute;
+  top: 5px;
+  right: 3px;
   /* 顯式指定字型棧：PUA 字塊掛了 .pua-char 強制 FSung，這個小標不需要
      跟著走 FSung，用一般漢字棧即可 */
   font-family: var(--font-han);
-  font-size: 0.45em;
-  vertical-align: super;
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1;
   color: var(--muted);
-  margin-left: 0.1em;
 }
 
 /* 結果區裡撐滿一整列的小標，用來把後續字塊分成獨立一區 */
 .result-divider {
-  flex-basis: 100%;
+  grid-column: 1 / -1;
   font-size: 0.75rem;
   color: var(--muted);
   border-top: 1px solid var(--border);
@@ -532,13 +628,15 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
    這是 flexbox 常見的坑，光加 overflow-y 不夠。） */
 .side-panel {
   position: fixed;
-  top: 0;
-  right: 0;
-  bottom: 0;
+  top: calc(var(--topbar-h) + var(--gutter));
+  right: var(--gutter);
+  bottom: var(--gutter);
   width: var(--sidebar-w);
-  border-left: 1px solid var(--border);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: var(--shadow-sm);
   background: var(--bg);
-  padding: 0.75rem 1rem 0.75rem;
+  padding: 0.75rem 1rem;
   display: flex;
   flex-direction: column;
   gap: 0.4rem;
@@ -546,7 +644,6 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 .side-panel.collapsed {
   bottom: auto;
-  border-bottom: 1px solid var(--border);
   cursor: pointer;
 }
 
@@ -573,16 +670,16 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 }
 
 /* 側欄頂端「部件鍵盤／字詳情」頁籤，切換 #side-panel 的 data-view。
-   做成分段控件(segmented control)：選中的用主色填充(視覺語言同
-   .btn-primary)，未選中的維持完整可點按外觀——曾經是 12px 的灰字幽靈
+   做成分段控件(segmented control)：灰色軌道上，選中的是浮起的白底主色字，
+   未選中的維持正文色與完整可點按外觀——不要弱化成灰字。曾經是 12px 的灰字幽靈
    按鈕，看起來像說明文字，尤其手機上點開字詳情後使用者發現不了還能切回
    部件鍵盤(帶 ?q=U+…/字號 的分享連結一進來就是字詳情視圖，更嚴重)。 */
 .side-panel-tabs {
   display: flex;
   gap: 2px;
-  background: var(--bg-subtle);
+  background: var(--page);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 9px;
   padding: 2px;
 }
 
@@ -598,8 +695,13 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   cursor: pointer;
 }
 
-.side-tab:hover { background: var(--bg); }
-.side-tab.active { background: var(--accent); color: #fff; font-weight: 600; }
+.side-tab:hover { color: var(--accent); }
+.side-tab.active {
+  background: var(--tab-active);
+  color: var(--accent);
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgb(17 24 39 / 18%);
+}
 
 /* 鍵盤／字詳情共用同一個可捲動容器，用 data-view 切換顯示哪一個，
    避免兩份各自的 overflow-y 邏輯要重複維護。 */
@@ -637,10 +739,17 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 .char-detail-char {
   font-family: var(--font-han);
-  font-size: calc(3.5rem * var(--font-nudge));
+  font-size: calc(4rem * var(--font-nudge));
   line-height: 1;
-  text-align: center;
-  padding: 0.5rem 0;
+  /* 固定尺寸的字格，字型到貨前後版面不跳動 */
+  width: 6.5rem;
+  height: 6.5rem;
+  display: grid;
+  place-items: center;
+  margin: 0.5rem auto 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-subtle);
 }
 
 /* 字詳情 metadata 表格：固定欄位的「標籤｜值」兩欄列表,只用橫向細分隔線
@@ -740,14 +849,14 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .char-detail-link {
   font-size: 14px;
   font-weight: 500;
-  color: var(--accent);
+  color: var(--fg);
   text-decoration: none;
-  border: 1px solid var(--accent);
+  border: 1px solid var(--border-strong);
   border-radius: 8px;
   padding: 0.4rem 0.8rem;
 }
 
-.char-detail-link:hover { background: var(--accent); color: #fff; }
+.char-detail-link:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-bg); }
 
 /* 字統网組字候選連結裡的條目文字(⿰糸殿 這類 IDS)：結構符 U+2FF0-2FFB
    多數系統 UI 字型沒有字形，走漢字字型棧讓它回退到 FSung webfont 切片
@@ -769,46 +878,42 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   font-weight: 500;
   cursor: pointer;
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   border-color: var(--accent);
 }
 
-.char-detail-action:hover { filter: brightness(1.08); }
+.char-detail-action:hover { background: var(--accent); color: var(--on-accent); filter: brightness(1.08); }
 
-/* 鍵盤排列方式的切換(部件分類／部首筆畫)。做成跟側欄頁籤同一套分段控件的
-   視覺語言，但層級低一階(尺寸小一號)：它切的是鍵盤內部的排列，不是換面板。
+/* 鍵盤排列方式的切換(部件分類／部首筆畫)。做成底線式頁籤，層級比
+   側欄的分段控件低一階：它切的是鍵盤內部的排列，不是換面板。
    sticky 貼在捲動容器頂端——鍵盤很長，捲到下面時還要能換一種排法。 */
 .pad-switch {
   position: sticky;
   top: 0;
   z-index: 1;
   display: flex;
-  gap: 2px;
   background: var(--bg);
-  padding: 0.35rem 0;
-  margin-bottom: 0.15rem;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 0.6rem;
 }
 
 .pad-tab {
   flex: 1 1 0;
   appearance: none;
-  border: 1px solid var(--border);
-  background: var(--bg-subtle);
-  border-radius: 6px;
-  padding: 0.25rem 0.5rem;
-  font-size: 12px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: none;
+  border-radius: 0;
+  padding: 0.45rem 0.5rem;
+  margin-bottom: -1px;
+  font-size: 13px;
   font-weight: 500;
   color: var(--fg);
   cursor: pointer;
 }
 
-.pad-tab:hover { border-color: var(--border-strong); }
-.pad-tab.active {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #fff;
-  font-weight: 600;
-}
+.pad-tab:hover { border-bottom-color: var(--border-strong); }
+.pad-tab.active { border-bottom-color: var(--accent); color: var(--accent); }
 
 .pad-note {
   margin: 0 0 0.4rem;
@@ -901,6 +1006,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 #toast {
   position: fixed;
+  z-index: 9; /* 高於手機抽屜(5)，否則點字塊後「已複製」會被抽屜蓋住 */
   bottom: 1.5rem;
   left: 50%;
   transform: translate(-50%, 0.5rem);
@@ -917,9 +1023,8 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 #toast.show { opacity: 1; transform: translate(-50%, 0); }
 
 footer {
-  margin-top: 2rem;
-  padding-top: 1rem;
-  border-top: 1px solid var(--border);
+  margin-top: 1rem;
+  padding: 0 0.25rem;
   font-size: 12px;
   color: var(--muted);
 }
@@ -933,7 +1038,20 @@ footer a:hover { text-decoration: underline; }
    44px 的觸控目標。 */
 @media (max-width: 60rem) {
   :root, body.panel-collapsed { --sidebar-w: 0rem; }
-  .page { padding-bottom: 5rem; }
+  .page { padding: 0.75rem 0.75rem 6.5rem; }
+  .main { padding: 0.75rem; }
+  /* 手機頂欄跟著頁面捲走，不佔本來就不夠的高度；搜尋框自成一列。
+     position 必須是 static：sticky＋z-index 會形成堆疊脈絡，把候選清單
+     壓到底部抽屜後面。 */
+  .topbar {
+    position: static;
+    z-index: auto;
+    height: auto;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem;
+    padding: 0.75rem;
+  }
+  .options label { padding-block: 0.4rem; }
   .side-panel {
     top: auto;
     left: 0;
@@ -946,11 +1064,11 @@ footer a:hover { text-decoration: underline; }
        不能只靠 1px 細線(手機小螢幕、常見的背景色又跟卡片色接近，太不顯眼)。 */
     border-top: 2px solid var(--border-strong);
     border-radius: 14px 14px 0 0;
-    box-shadow: 0 -6px 20px rgb(0 0 0 / 16%);
+    box-shadow: 0 -6px 20px rgb(0 0 0 / 12%);
     z-index: 5;
     padding-top: 1.2rem;
   }
-  .side-panel.collapsed { bottom: 0; border-bottom: none; }
+  .side-panel.collapsed { bottom: 0; }
   /* 抽屜頂端置中的「把手」小橫條——常見 bottom sheet 的視覺慣例，
      兩個作用：進一步跟上面內容做出邊界，也暗示「這裡可以點開/收起」。 */
   .side-panel::before {

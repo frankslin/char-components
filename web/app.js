@@ -243,7 +243,17 @@ function buildCharChip(char, code, info, chipClass, tipNote) {
   btn.type = 'button';
   btn.className = chipClass;
   if (isPua(code)) btn.classList.add('pua-char');
-  btn.textContent = char;
+  // 字與碼位分成兩個 span：字走漢字字型棧，碼位走等寬字。補充字不印 U+ 數值
+  // (理由見 chipTitle)，只寫分類名稱。
+  const glyph = document.createElement('span');
+  glyph.className = 'chip-char';
+  glyph.textContent = char;
+  const label = document.createElement('span');
+  label.className = 'chip-code';
+  label.textContent = info.cls === 'sup'
+    ? info.label
+    : `U+${code.toString(16).toUpperCase().padStart(4, '0')}`;
+  btn.append(glyph, label);
   btn.dataset.tip = tip;
   btn.addEventListener('click', () => {
     copyChar(char, tip);

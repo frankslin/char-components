@@ -17,23 +17,27 @@
 <meta name="apple-mobile-web-app-title" content="部件檢索">
 </head>
 <body>
-<div class="page">
-<header>
-  <h1>漢字部件檢索</h1>
-  <p class="subtitle">努力做成全互聯網最好用的漢字部件、拆分檢索工具。</p>
+<header class="topbar">
+  <div class="brand">
+    <img class="brand-logo" src="icons/icon-192.png" alt="" width="40" height="40">
+    <div>
+      <h1>漢字部件檢索</h1>
+      <p class="subtitle">努力做成全互聯網最好用的漢字部件、拆分檢索工具。</p>
+    </div>
+  </div>
+  <div class="input-row">
+    <div class="input-wrap">
+      <input id="input" type="text" placeholder="輸入部件，如「日月」；可打「三點水」等部首名" autocomplete="off">
+      <button id="clear" type="button" class="input-clear" title="清除">✕</button>
+      <div class="suggest" id="suggest" hidden></div>
+    </div>
+    <button id="search" type="button" class="btn-primary">查詢</button>
+  </div>
 </header>
 
+<div class="page">
 <div class="layout">
   <main class="main">
-    <div class="input-row">
-      <div class="input-wrap">
-        <input id="input" type="text" placeholder="輸入部件，如「日月」；可打「三點水」等部首名" autocomplete="off">
-        <button id="clear" type="button" class="input-clear" title="清除">✕</button>
-        <div class="suggest" id="suggest" hidden></div>
-      </div>
-      <button id="search" type="button" class="btn-primary">查詢</button>
-    </div>
-
     <div class="options">
       <label><input id="opt-live" type="checkbox" checked> 即時查詢</label>
       <label><input id="opt-variant" type="checkbox" checked> 包容異體</label>
@@ -51,7 +55,7 @@
     <div class="legend-wrap">
       <span class="legend-title">字源顏色圖例</span>
       <div class="legend" id="legend"></div>
-      <p class="legend-note">查詢結果的底色代表該字的字源（Unicode 區塊），滑過圖例可看各區說明。A~J 只是擴充區的批次順序，每批都混合中日韓越各方提交的罕用字——越後面的區收錄越晚、字越罕見；「相容」區的重複碼位預設不列出。</p>
+      <p class="legend-note">字塊上緣的色條代表該字的字源（Unicode 區塊），滑過圖例可看各區說明。A~J 只是擴充區的批次順序，每批都混合中日韓越各方提交的罕用字——越後面的區收錄越晚、字越罕見；「相容」區的重複碼位預設不列出。</p>
     </div>
   </main>
 
